@@ -30,6 +30,10 @@ npm run dev        # http://localhost:5174
 npm run build
 ```
 
+> Vite 默认绑定 `localhost`（本机解析为 IPv6 `::1`）。浏览器请使用 `localhost:5174`；
+> 若脚本按 IPv4 探测，请改用真实回环地址或显式设置 `server.host`。`strictPort` 生效，
+> 5174 被占用时启动会直接失败而不是换端口。
+
 后端服务端口固定为 `8001`，前端 Vite 端口固定为 `5174`。静态沙盒通过 `VITE_DEMO_MODE=static`
 切换为零后端模式，部署目标 `https://doflow-sandbox.pages.dev`。
 
@@ -50,12 +54,13 @@ npm run build
 | --- | --- | --- |
 | 依赖锁定 | `uv lock` / `uv sync --all-extras` | 99 个包解析成功，`uv.lock` 已锁定 |
 | Lint | `ruff check .` | All checks passed |
-| 格式 | `ruff format --check .` | 10 files already formatted |
+| 格式 | `ruff format --check .` | 13 files already formatted |
 | 类型 | `mypy --strict src` | Success: no issues found in 5 source files |
-| 真值数学 | `pytest -q` | 22 passed |
+| 真值数学 | `pytest -q --cov=src/doflow` | 32 passed，语句/分支覆盖率 **100%** |
 | 前端类型 | `npm run typecheck`（strict + noUncheckedIndexedAccess） | 通过 |
 | 前端 Lint | `npm run lint`（eslint + typescript-eslint type-checked） | 通过 |
 | 前端构建 | `npm run build` | 222.86 kB JS（gzip 70.37 kB）/ 11.03 kB CSS |
+| 开发服务器 | `npm run dev` → `http://localhost:5174` | HTTP 200，端口独享（`strictPort`） |
 
 已实测的运行环境：Python 3.11.15 · NumPy 2.4.6 · pandas 3.1.2 · SciPy 1.15.3 ·
 scikit-learn 1.9.1 · statsmodels 0.15.0 · LightGBM 4.7.0 · DoWhy 0.14 · EconML 0.17.1 ·

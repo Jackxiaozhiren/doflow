@@ -26,5 +26,8 @@
 - 审计时排除 `.workbuddy/`：本记忆文件保留旧名仅作检索锚点，不属代码/配置/文档交付物。
 
 ## 当前状态
-- 仓库 `/Users/jackson/DoFlow` 于 2026-12-06 仍为空目录（无 git 仓库、无源码）。
-- 尚无功能需求正文，仅有命名契约。
+- 2026-12-06：**Phase 0 已完成并通过全部门禁**（32 测试 / 100% 覆盖率 / ruff / mypy strict / tsc / eslint / build）。
+- 已交付：`src/doflow/dgp/synthetic.py`（5 类解析真值 DGP）、`src/doflow/dgp/scenarios.py`（5 大商业场景）、`cli.py`（入口 + `scenarios` 子命令）、`frontend/`（doflow-web 工程壳）、CI 双工作流、ADR 0001/0002。
+- 关键技术结论：NumPy 2.4.6 + pandas 3.1.2 + Python 3.11 下 causal-learn 0.1.4.8 / DoWhy 0.14 / EconML 0.17.1 全部真实跑通，不需要降级。
+- 取舍：前端 TypeScript 固定 5.9.3（typescript-eslint peer `<6.1` 不支持模板默认的 TS 7.0.2）。
+- 下一步：等待用户验收 Phase 0，通过后进入 Phase 1（混合因果发现）。
