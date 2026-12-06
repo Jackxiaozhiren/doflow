@@ -1,0 +1,30 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+build/
+dist/
+*.egg-info/
+
+# Node
+node_modules/
+frontend/dist/
+playwright-report/
+test-results/
+
+# DoFlow runtime artefacts
+sandbox_data/
+snapshots/
+.env
+.env.local
+
+# OS / editor
+.DS_Store
+.idea/
+.vscode/

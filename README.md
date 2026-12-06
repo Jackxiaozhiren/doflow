@@ -1,0 +1,108 @@
+# DoFlow
+
+开源本地 AI 因果推演与 What-If 商业决策沙盒。所有计算在本机执行，零付费云资源依赖。
+
+> 当前处于 **Phase 0**：工程脚手架、依赖锁定与合成真值 DGP 基座已完成并通过数学门禁；
+> 因果发现引擎（Phase 1）、识别与估算引擎（Phase 2）、API/CLI（Phase 3）、交互前端（Phase 4）
+> 尚未交付。本 README 只描述已真实存在的能力。
+
+## 设计原则
+
+1. **数学正确性优先**：所有效应量、置信区间、CATE 与敏感性指标由后端真实估计引擎计算，不使用插值或演示公式。
+2. **真值驱动开发**：每个因果引擎模块上线前，必须先有已知结构方程与解析真值的合成数据基准。
+3. **离线可用**：统计发现、识别、估算、反驳全链路在无 LLM、无网络环境下完整可运行。
+
+## 快速开始
+
+```bash
+# 后端环境（Python 3.11，uv 管理）
+uv sync
+uv run pytest -q                      # 真值校验
+uv run ruff check . && uv run ruff format --check .
+uv run mypy --strict src
+```
+
+```bash
+# 前端（Node 20+，端口 5174，与 8000/5173 错开以支持双项目并行）
+cd frontend
+npm install
+npm run dev        # http://localhost:5174
+npm run build
+```
+
+后端服务端口固定为 `8001`，前端 Vite 端口固定为 `5174`。静态沙盒通过 `VITE_DEMO_MODE=static`
+切换为零后端模式，部署目标 `https://doflow-sandbox.pages.dev`。
+
+## 环境变量
+
+| 变量 | 说明 |
+| --- | --- |
+| `DOFLOW_PORT` | 后端监听端口，默认 `8001` |
+| `DOFLOW_LLM_PROVIDER` | `ollama` / `openai` / `anthropic` / `gemini` / `none`（纯统计离线） |
+| `DOFLOW_LLM_MODEL` | 模型标识 |
+| `DOFLOW_API_KEY` | BYOK 密钥（本地 Ollama 不需要） |
+| `DOFLOW_OLLAMA_HOST` | 默认 `http://localhost:11434` |
+| `VITE_DEMO_MODE` | 设为 `static` 时前端读取预计算快照 |
+
+## Phase 0 验收结果（本机实测，2026-12-06）
+
+| 门禁 | 命令 | 结果 |
+| --- | --- | --- |
+| 依赖锁定 | `uv lock` / `uv sync --all-extras` | 99 个包解析成功，`uv.lock` 已锁定 |
+| Lint | `ruff check .` | All checks passed |
+| 格式 | `ruff format --check .` | 10 files already formatted |
+| 类型 | `mypy --strict src` | Success: no issues found in 5 source files |
+| 真值数学 | `pytest -q` | 22 passed |
+| 前端类型 | `npm run typecheck`（strict + noUncheckedIndexedAccess） | 通过 |
+| 前端 Lint | `npm run lint`（eslint + typescript-eslint type-checked） | 通过 |
+| 前端构建 | `npm run build` | 222.86 kB JS（gzip 70.37 kB）/ 11.03 kB CSS |
+
+已实测的运行环境：Python 3.11.15 · NumPy 2.4.6 · pandas 3.1.2 · SciPy 1.15.3 ·
+scikit-learn 1.9.1 · statsmodels 0.15.0 · LightGBM 4.7.0 · DoWhy 0.14 · EconML 0.17.1 ·
+causal-learn 0.1.4.8 · DuckDB 2.0.1 · FastAPI 0.165.2 · Pydantic 2.14.4 · Typer 0.29.3 ·
+Node 22 · Vite 8.4.1 · React 19.3.1。
+
+`PC`、`DoWhy` 后门线性估计、`EconML.LinearDML` 三者均已在上述版本矩阵上真实跑通
+（合成线性混淆数据上估计值 2.076 / 2.061，真值 2.0），无需降级 NumPy 或 pandas。
+
+### 一项显式取舍：TypeScript 版本
+
+前端初始模板给出 TypeScript 7.0.2，但 `typescript-eslint` 的 peer 范围是 `<6.1`。为满足
+「eslint 门禁必须可用」的硬要求，项目固定 TypeScript 5.9.3；待 typescript-eslint 支持 7.x
+后再升级，届时仅需改动 `frontend/package.json` 一行。
+
+## 合成真值 DGP（Phase 0 交付物）
+
+`src/doflow/dgp/synthetic.py` 提供 5 类携带解析真值的生成器，全部可复现（固定 seed，
+流式 NumPy `Generator`，不污染全局随机状态）：
+
+| 生成器 | 结构 | 已知真值 |
+| --- | --- | --- |
+| `linear_confounded` | `U → T, U → Y, T → Y` | 解析 ATE = 结构系数 |
+| `nonlinear_heterogeneous` | 非线性基函数 + 可加异质效应 `τ(x)` | ATE = `E[τ(X)]`，逐样本 CATE |
+| `hidden_confounding` | 未观测 `U` 同时驱动 `T` 与 `Y` | 观测调整集得到的偏差方向与幅度已知 |
+| `panel_did` | 两期/多期面板，平行趋势成立 | 真实 ATT |
+| `synthetic_control` | 处理单元 = 供体单元凸组合 + 冲击 | 真实处理效应、真实权重 |
+
+`src/doflow/dgp/scenarios.py` 在其上构建 5 个商业场景（动态定价、营销预算分配、
+优惠券 Uplift、SaaS 留存干预、区域政策评估），字段名与业务语义对齐，供后续引擎与沙盒复用。
+
+## 目录
+
+```
+src/doflow/          后端与因果引擎（src 布局）
+  dgp/               合成真值数据生成器与商业场景
+  discovery/         混合因果发现（Phase 1）
+  inference/         识别、DML/CausalForest、面板（Phase 2）
+  refutation/        反驳门禁与敏感性分析（Phase 2）
+  llm/               Ollama 与 BYOK 统一适配（Phase 1）
+  server/            FastAPI（Phase 3）
+frontend/            doflow-web（React 19 + Vite + TS strict）
+tests/               unit / integration / causal_truth
+benchmarks/          SHD、PEHE、CI 覆盖率等评测（Phase 5）
+paper/               arXiv 技术报告骨架（Phase 5）
+```
+
+## 许可
+
+Apache-2.0
