@@ -383,6 +383,7 @@ dependencies = [
     { name = "duckdb" },
     { name = "econml" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "lightgbm" },
     { name = "networkx", version = "3.6.1", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "networkx", version = "3.7", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
@@ -398,9 +399,6 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
-llm = [
-    { name = "httpx" },
-]
 server = [
     { name = "uvicorn", extra = ["standard"] },
 ]
@@ -422,7 +420,7 @@ requires-dist = [
     { name = "duckdb", specifier = ">=1.1" },
     { name = "econml", specifier = ">=0.15" },
     { name = "fastapi", specifier = ">=0.115" },
-    { name = "httpx", marker = "extra == 'llm'", specifier = ">=0.27" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "lightgbm", specifier = ">=4.5" },
     { name = "networkx", specifier = ">=3.3" },
     { name = "numpy", specifier = ">=1.26" },
@@ -436,7 +434,7 @@ requires-dist = [
     { name = "uvicorn", specifier = ">=0.32" },
     { name = "uvicorn", extras = ["standard"], marker = "extra == 'server'", specifier = ">=0.32" },
 ]
-provides-extras = ["server", "llm"]
+provides-extras = ["server"]
 
 [package.metadata.requires-dev]
 dev = [

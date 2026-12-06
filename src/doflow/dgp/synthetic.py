@@ -155,7 +155,7 @@ def linear_confounded(
     rng = _rng(seed)
 
     c1 = rng.normal(size=n)
-    c2 = 0.5 * c1 + np.sqrt(1.0 - 0.25) * rng.normal(size=n)
+    c2 = rng.normal(size=n)
     treatment = 0.7 * c1 + 0.3 * c2 + rng.normal(scale=1.0, size=n)
     outcome = (
         effect * treatment + confounder_strength * c1 - 0.6 * c2 + rng.normal(scale=1.0, size=n)
@@ -451,4 +451,68 @@ def synthetic_control(
             "n_post": n_post,
             "weights": {f"donor_{index}": float(w) for index, w in enumerate(weights)},
         },
+    )
+
+
+@dataclass(frozen=True, slots=True)
+class CausalDAGDataset:
+    """A structure-only benchmark: known DAG, no intervention semantics.
+
+    Used to validate causal discovery (SHD / structural F1). Unlike
+    :class:`SyntheticDataset`, no ATE is asserted because this benchmark makes no
+    claim about any treatment contrast.
+    """
+
+    frame: pd.DataFrame
+    true_edges: tuple[tuple[str, str], ...]
+    coefficients: dict[tuple[str, str], float]
+    noise_family: str
+    seed: int
+
+    @property
+    def nodes(self) -> tuple[str, ...]:
+        return tuple(self.frame.columns)
+
+    def adjacency_matrix(self) -> FloatArray:
+        """Binary matrix ``A[i, j] = 1`` iff ``i -> j``."""
+        size = len(self.nodes)
+        position = {node: index for index, node in enumerate(self.nodes)}
+        matrix = np.zeros((size, size), dtype=np.float64)
+        for parent, child in self.true_edges:
+            matrix[position[parent], position[child]] = 1.0
+        return matrix
+
+    def skeleton_matrix(self) -> FloatArray:
+        matrix = self.adjacency_matrix()
+        return np.maximum(matrix, matrix.T)
+
+
+def lingam_non_gaussian(*, n: int = 4000, seed: int = DEFAULT_SEED) -> CausalDAGDataset:
+    """Four-node DAG with non-Gaussian noises, identifiable by DirectLiNGAM.
+
+    Structure: ``x0 -> x1``, ``x0 -> x2``, ``x1 -> x3``, ``x2 -> x3``.
+    Noise terms are exponential / uniform with zero mean, satisfying the
+    non-Gaussian equal-variance-free identifiability conditions of DirectLiNGAM.
+    """
+    rng = _rng(seed)
+
+    x0 = rng.exponential(scale=1.0, size=n) - 1.0
+    x1 = 1.2 * x0 + rng.uniform(-1.0, 1.0, size=n)
+    x2 = 0.8 * x0 + rng.exponential(scale=0.5, size=n) - 0.5
+    x3 = 1.5 * x1 + 0.7 * x2 + rng.uniform(-1.5, 1.5, size=n)
+
+    frame = pd.DataFrame({"x0": x0, "x1": x1, "x2": x2, "x3": x3})
+    edges = (("x0", "x1"), ("x0", "x2"), ("x1", "x3"), ("x2", "x3"))
+    coefficients = {
+        ("x0", "x1"): 1.2,
+        ("x0", "x2"): 0.8,
+        ("x1", "x3"): 1.5,
+        ("x2", "x3"): 0.7,
+    }
+    return CausalDAGDataset(
+        frame=frame,
+        true_edges=edges,
+        coefficients=coefficients,
+        noise_family="zero-mean exponential/uniform",
+        seed=seed,
     )

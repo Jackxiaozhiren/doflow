@@ -2,8 +2,8 @@
 
 开源本地 AI 因果推演与 What-If 商业决策沙盒。所有计算在本机执行，零付费云资源依赖。
 
-> 当前处于 **Phase 0**：工程脚手架、依赖锁定与合成真值 DGP 基座已完成并通过数学门禁；
-> 因果发现引擎（Phase 1）、识别与估算引擎（Phase 2）、API/CLI（Phase 3）、交互前端（Phase 4）
+> 当前处于 **Phase 1**：工程脚手架、合成真值 DGP 基座与混合因果发现引擎已完成并通过门禁；
+> 识别与估算引擎（Phase 2）、API/CLI 业务命令（Phase 3）、交互前端（Phase 4）
 > 尚未交付。本 README 只描述已真实存在的能力。
 
 ## 设计原则
@@ -48,15 +48,15 @@ npm run build
 | `DOFLOW_OLLAMA_HOST` | 默认 `http://localhost:11434` |
 | `VITE_DEMO_MODE` | 设为 `static` 时前端读取预计算快照 |
 
-## Phase 0 验收结果（本机实测，2026-12-06）
+## 质量门禁（本机实测，2026-12-06，含 Phase 1）
 
 | 门禁 | 命令 | 结果 |
 | --- | --- | --- |
-| 依赖锁定 | `uv lock` / `uv sync --all-extras` | 99 个包解析成功，`uv.lock` 已锁定 |
+| 依赖锁定 | `uv lock` / `uv sync` | 依赖已锁定，含 `httpx`（LLM 适配器） |
 | Lint | `ruff check .` | All checks passed |
-| 格式 | `ruff format --check .` | 13 files already formatted |
-| 类型 | `mypy --strict src` | Success: no issues found in 5 source files |
-| 真值数学 | `pytest -q --cov=src/doflow` | 32 passed，语句/分支覆盖率 **100%** |
+| 格式 | `ruff format --check .` | 23 files already formatted |
+| 类型 | `mypy --strict src` | Success: no issues found in 11 source files |
+| 真值数学 | `pytest -q --cov=src/doflow` | 78 passed，语句/分支覆盖率 **97%** |
 | 前端类型 | `npm run typecheck`（strict + noUncheckedIndexedAccess） | 通过 |
 | 前端 Lint | `npm run lint`（eslint + typescript-eslint type-checked） | 通过 |
 | 前端构建 | `npm run build` | 222.86 kB JS（gzip 70.37 kB）/ 11.03 kB CSS |
@@ -75,6 +75,27 @@ Node 22 · Vite 8.4.1 · React 19.3.1。
 前端初始模板给出 TypeScript 7.0.2，但 `typescript-eslint` 的 peer 范围是 `<6.1`。为满足
 「eslint 门禁必须可用」的硬要求，项目固定 TypeScript 5.9.3；待 typescript-eslint 支持 7.x
 后再升级，届时仅需改动 `frontend/package.json` 一行。
+
+## Phase 1 验收结果（真实 SHD / F1，n=4000，seed=7）
+
+| 数据 | 算法 | 骨架 SHD | 有向结构 F1 | 输出无环 |
+| --- | --- | --- | --- | --- |
+| 高斯线性 4 节点 | PC | 1 | 0.500 | 是 |
+| 高斯线性 4 节点 | GES | 1 | 0.500 | 是 |
+| 高斯线性 4 节点 | DirectLiNGAM | 1 | 0.667 | 是 |
+| 高斯线性 4 节点 | NOTEARS | 1 | 0.909 | 是 |
+| 非高斯 4 节点 DAG | PC | 0 | 0.000（CPDAG 未定向） | 是 |
+| 非高斯 4 节点 DAG | GES | 0 | 0.667 | 是 |
+| 非高斯 4 节点 DAG | DirectLiNGAM | **0** | **1.000** | 是 |
+| 非高斯 4 节点 DAG | NOTEARS | 2 | 0.500 | 是 |
+
+DirectLiNGAM 的高斯数据结果不作结构恢复声称：高斯噪声下其顺序不可识别。NOTEARS 曾测试
+纯罚函数版本（SHD 0，但阈值化输出**有环**）；按「DAG 正确性优先」选择增广拉格朗日版本，
+如实保留 SHD=2 的代价，详见 `docs/adr/0003`。
+
+先验注入验证（真实发现结果 + 模拟小样本漏边）：骨架 SHD **1 → 0**，新增边
+`x0 → x2` 的 provenance 为 `llm_prior`。人工锁定边成环时抛 `CycleError`，统计边成环时
+按 `would_create_cycle` 原因丢弃；`has_cycle` 为 Kahn 拓扑排序，O(V+E)。
 
 ## 合成真值 DGP（Phase 0 交付物）
 

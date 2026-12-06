@@ -24,6 +24,7 @@ dependencies = [
     "econml>=0.15",
     "duckdb>=1.1",
     "fastapi>=0.115",
+    "httpx>=0.27",
     "lightgbm>=4.5",
     "networkx>=3.3",
     "numpy>=1.26",
@@ -39,7 +40,6 @@ dependencies = [
 
 [project.optional-dependencies]
 server = ["uvicorn[standard]>=0.32"]
-llm = ["httpx>=0.27"]
 
 [project.scripts]
 doflow = "doflow.cli:app"

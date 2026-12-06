@@ -18,9 +18,11 @@ from doflow.dgp.scenarios import (
 )
 from doflow.dgp.synthetic import (
     DEFAULT_SEED,
+    CausalDAGDataset,
     SyntheticDataset,
     hidden_confounding,
     linear_confounded,
+    lingam_non_gaussian,
     nonlinear_heterogeneous,
     ols_plim,
     panel_did,
@@ -31,6 +33,7 @@ from doflow.dgp.synthetic import (
 __all__ = [
     "DEFAULT_SEED",
     "SCENARIO_KEYS",
+    "CausalDAGDataset",
     "Scenario",
     "ScenarioSummary",
     "SyntheticDataset",
@@ -41,6 +44,7 @@ __all__ = [
     "hidden_confounding",
     "hidden_confounding_scenario",
     "linear_confounded",
+    "lingam_non_gaussian",
     "marketing_mix",
     "nonlinear_heterogeneous",
     "ols_plim",
