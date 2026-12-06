@@ -42,7 +42,7 @@ jobs:
       - name: Naming guard (no legacy placeholder names)
         run: |
           BAD="causal""desk"
-          if grep -ril --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv "$BAD" .; then
+          if grep -ril --exclude-dir=.git --exclude-dir=node_modules --exclude-dir=.venv --exclude-dir=.workbuddy "$BAD" .; then
             echo "::error::Found legacy placeholder naming; only DoFlow is allowed."
             exit 1
           fi

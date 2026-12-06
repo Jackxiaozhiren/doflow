@@ -24,6 +24,9 @@ snapshots/
 .env
 .env.local
 
+# Local agent workspace data (contains audit anchors for legacy names)
+.workbuddy/
+
 # OS / editor
 .DS_Store
 .idea/
