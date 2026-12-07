@@ -39,6 +39,7 @@ class DiscoveryResult:
     skeleton: FloatArray
     algorithm: Algorithm
     metadata: dict[str, Any] = field(default_factory=dict)
+    undirected_edges: tuple[tuple[str, str], ...] = ()
 
     def edges(self) -> tuple[tuple[str, str], ...]:
         sources, targets = np.nonzero(self.adjacency)
@@ -56,16 +57,20 @@ class DiscoveryResult:
         return tuple(pairs)
 
 
-def _cpdag_matrices(graph: FloatArray) -> tuple[FloatArray, FloatArray, int]:
-    """Convert a causal-learn CPDAG matrix to directed + skeleton matrices.
+def _cpdag_matrices(
+    graph: FloatArray, columns: tuple[str, ...]
+) -> tuple[FloatArray, FloatArray, tuple[tuple[str, str], ...]]:
+    """Convert a causal-learn CPDAG matrix to directed / skeleton / undirected edges.
 
     causal-learn convention: ``-1`` = tail, ``1`` = arrow, ``0`` = missing,
     ``2`` = circle. A directed edge ``i -> j`` is recorded as ``(i,j)=(-1),(j,i)=(1)``.
+    Undirected edges are kept explicitly instead of being silently discarded, so
+    priors and manual edits can orient them later and the UI can prompt the user.
     """
     size = graph.shape[0]
     directed = np.zeros((size, size), dtype=np.float64)
     skeleton = np.zeros((size, size), dtype=np.float64)
-    undirected = 0
+    undirected: list[tuple[str, str]] = []
     for i in range(size):
         for j in range(i + 1, size):
             first, second = int(graph[i, j]), int(graph[j, i])
@@ -78,8 +83,8 @@ def _cpdag_matrices(graph: FloatArray) -> tuple[FloatArray, FloatArray, int]:
             elif first == 1 and second == -1:
                 directed[j, i] = 1.0
             else:
-                undirected += 1
-    return directed, skeleton, undirected
+                undirected.append((columns[i], columns[j]))
+    return directed, skeleton, tuple(undirected)
 
 
 def _matrix_input(frame: pd.DataFrame) -> FloatArray:
@@ -105,17 +110,22 @@ def notears(
     max_outer: int = 30,
     max_inner: int = 600,
     use_mu: bool = True,
+    standardize: bool = True,
 ) -> tuple[FloatArray, dict[str, Any]]:
     """Smooth-ACONOTEARS: L-BFGS-B with an augmented Lagrangian acyclicity penalty.
 
     The equality constraint ``h(W) = tr(exp(W o W)) - d = 0`` penalises cycles;
     ``rho`` and ``mu`` are increased until ``|h|`` falls below ``1e-8``. ``W[i, j]``
     is the coefficient of ``j -> i``, matching the DirectLiNGAM convention.
+    ``standardize=False`` keeps business units intact (see ADR 0003).
     """
     n_rows, n_nodes = matrix.shape
-    scaled = matrix - matrix.mean(axis=0)
-    scales = scaled.std(axis=0)
-    scaled = scaled / np.where(scales > 0, scales, 1.0)
+    if standardize:
+        scaled = matrix - matrix.mean(axis=0)
+        scales = scaled.std(axis=0)
+        scaled = scaled / np.where(scales > 0, scales, 1.0)
+    else:
+        scaled = matrix
 
     state: dict[str, float] = {"rho": 1e-4, "mu": 0.0}
     weight = np.zeros((n_nodes, n_nodes), dtype=np.float64)
@@ -170,6 +180,7 @@ def notears(
         "lambda1": lambda1,
         "lambda2": lambda2,
         "use_mu": use_mu,
+        "standardize": standardize,
         "threshold": threshold,
         "outer_iterations": outer_iterations,
         "acyclicity_violation": final_acyclicity,
@@ -186,6 +197,7 @@ def run_discovery(
     lambda1: float = 0.02,
     lambda2: float = 0.0,
     random_state: int = 0,
+    standardize: bool = True,
 ) -> DiscoveryResult:
     """Run one discovery algorithm on a numeric frame."""
     if algorithm not in SUPPORTED_ALGORITHMS:
@@ -200,13 +212,13 @@ def run_discovery(
             graph = np.asarray(cl_pc(matrix, alpha, show_progress=False).G.graph, dtype=np.float64)
         else:
             graph = np.asarray(cl_ges(matrix)["G"].graph, dtype=np.float64)
-        directed, skeleton, undirected = _cpdag_matrices(graph)
+        directed, skeleton, undirected = _cpdag_matrices(graph, columns)
         metadata: dict[str, Any] = {
             "alpha": alpha,
-            "cpdag_undirected_edges": undirected,
-            "note": "CPDAG：无向边保留在 skeleton 中，不强行定向",
+            "cpdag_undirected_edges": len(undirected),
+            "note": "CPDAG：无向边保留在 skeleton 与 undirected_edges 中，不强行定向",
         }
-        return DiscoveryResult(columns, directed, skeleton, algorithm, metadata)
+        return DiscoveryResult(columns, directed, skeleton, algorithm, metadata, undirected)
 
     if algorithm == "lingam":
         model = DirectLiNGAM(random_state=random_state)
@@ -223,6 +235,6 @@ def run_discovery(
             {"random_state": random_state, "coefficient_l1": float(np.abs(coefficients).sum())},
         )
 
-    directed, metadata = notears(matrix, lambda1=lambda1, lambda2=lambda2)
+    directed, metadata = notears(matrix, lambda1=lambda1, lambda2=lambda2, standardize=standardize)
     skeleton = np.maximum(directed, directed.T)
     return DiscoveryResult(columns, directed, skeleton, algorithm, metadata)

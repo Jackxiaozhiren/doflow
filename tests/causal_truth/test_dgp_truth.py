@@ -61,6 +61,8 @@ def test_linear_confounded_adjusted_estimate_hits_true_ate() -> None:
 
     naive = _ols(frame[["treatment"]], frame["outcome"])
     assert naive["treatment"] > 2.2  # upward bias from the observed confounders
+    assert naive["treatment"] == pytest.approx(data.meta["naive_plim"], abs=0.03)
+    assert data.meta["population_ate"] == pytest.approx(2.0)
     assert data.ate == pytest.approx(2.0)
 
 

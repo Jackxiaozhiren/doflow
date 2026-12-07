@@ -55,6 +55,7 @@ class HybridGraph:
     edges: tuple[ProvenanceEdge, ...]
     rejected: tuple[tuple[ProvenanceEdge, str], ...] = ()
     metadata: dict[str, object] = field(default_factory=dict)
+    undirected_edges: tuple[tuple[str, str], ...] = ()
 
     def adjacency(self) -> FloatArray:
         position = {node: index for index, node in enumerate(self.nodes)}
@@ -102,10 +103,17 @@ def _creates_cycle(
     return has_cycle(nodes, candidate)
 
 
+def _discard_undirected(undirected: list[tuple[str, str]], source: str, target: str) -> None:
+    """Remove the unordered pair once a direction has been committed."""
+    pair = frozenset((source, target))
+    undirected[:] = [item for item in undirected if frozenset(item) != pair]
+
+
 def _install_locks(
     nodes: tuple[str, ...],
     locked_edges: tuple[LockedEdge, ...],
     kept: list[ProvenanceEdge],
+    undirected: list[tuple[str, str]],
 ) -> None:
     """Install explicit user locks first; a hostile lock is a fatal error."""
     for lock in locked_edges:
@@ -113,6 +121,7 @@ def _install_locks(
             message = f"locked edge {lock.source} -> {lock.target} would create a cycle"
             raise CycleError(f"{message}; refusing to merge")
         kept.append(ProvenanceEdge(lock.source, lock.target, "user_locked", lock.rationale))
+        _discard_undirected(undirected, lock.source, lock.target)
 
 
 def _merge_statistical(
@@ -149,23 +158,58 @@ def _merge_statistical(
 def _add_required(
     nodes: tuple[str, ...],
     prior: DomainPrior,
+    *,
     locked_keys: set[tuple[str, str]],
     kept: list[ProvenanceEdge],
     rejected: list[tuple[ProvenanceEdge, str]],
+    undirected: list[tuple[str, str]],
 ) -> None:
     kept_keys = {edge.key for edge in kept}
     for constraint in prior.required_edges:
         key = (constraint.source, constraint.target)
         if key in kept_keys or key in locked_keys:
+            _discard_undirected(undirected, constraint.source, constraint.target)
             continue
         edge = ProvenanceEdge(
             constraint.source, constraint.target, "llm_prior", constraint.rationale
         )
         if _creates_cycle(nodes, kept, constraint.source, constraint.target):
             rejected.append((edge, "would_create_cycle"))
+            _discard_undirected(undirected, constraint.source, constraint.target)
             continue
         kept.append(edge)
         kept_keys.add(key)
+        _discard_undirected(undirected, constraint.source, constraint.target)
+
+
+def _orient_by_tiers(
+    nodes: tuple[str, ...],
+    prior: DomainPrior,
+    kept: list[ProvenanceEdge],
+    rejected: list[tuple[ProvenanceEdge, str]],
+    undirected: list[tuple[str, str]],
+) -> None:
+    """Give CPDAG undirected edges a direction when temporal tiers decide it."""
+    for source, target in list(undirected):
+        first, second = prior.tier_of(source), prior.tier_of(target)
+        if first is None or second is None or first == second:
+            continue
+        parent, child = (source, target) if first < second else (target, source)
+        rationale = (
+            f"temporal_tiers: {parent}(tier={min(first, second)}) "
+            f"< {child}(tier={max(first, second)})"
+        )
+        edge = ProvenanceEdge(parent, child, "llm_prior", rationale)
+        if prior.is_forbidden(parent, child):
+            rejected.append((edge, "forbidden_by_llm_prior"))
+            _discard_undirected(undirected, parent, child)
+            continue
+        if _creates_cycle(nodes, kept, parent, child):
+            rejected.append((edge, "would_create_cycle"))
+            _discard_undirected(undirected, parent, child)
+            continue
+        kept.append(edge)
+        _discard_undirected(undirected, parent, child)
 
 
 def merge(
@@ -185,8 +229,10 @@ def merge(
     kept: list[ProvenanceEdge] = []
     rejected: list[tuple[ProvenanceEdge, str]] = []
     locked_keys = {(lock.source, lock.target) for lock in locked_edges}
+    remaining_undirected = list(statistical.undirected_edges)
+    original_undirected = len(remaining_undirected)
 
-    _install_locks(nodes, locked_edges, kept)
+    _install_locks(nodes, locked_edges, kept, remaining_undirected)
     _merge_statistical(
         nodes,
         statistical,
@@ -195,15 +241,30 @@ def merge(
         kept=kept,
         rejected=rejected,
     )
-    _add_required(nodes, prior, locked_keys, kept, rejected)
+    _add_required(
+        nodes,
+        prior,
+        locked_keys=locked_keys,
+        kept=kept,
+        rejected=rejected,
+        undirected=remaining_undirected,
+    )
+    _orient_by_tiers(nodes, prior, kept, rejected, remaining_undirected)
 
-    undirected = int(statistical.metadata.get("cpdag_undirected_edges", 0) or 0)
     metadata: dict[str, object] = {
         "locked": len(locked_edges),
         "statistical": sum(1 for edge in kept if edge.provenance == "statistical"),
         "llm_prior": sum(1 for edge in kept if edge.provenance == "llm_prior"),
         "rejected": len(rejected),
-        "cpdag_undirected_skipped": undirected,
+        "cpdag_undirected_skipped": original_undirected,
+        "undirected_resolved": original_undirected - len(remaining_undirected),
+        "undirected_remaining": len(remaining_undirected),
         "is_dag": not has_cycle(nodes, tuple(edge.key for edge in kept)),
     }
-    return HybridGraph(nodes, tuple(kept), tuple(rejected), metadata)
+    return HybridGraph(
+        nodes,
+        tuple(kept),
+        tuple(rejected),
+        metadata,
+        tuple(remaining_undirected),
+    )

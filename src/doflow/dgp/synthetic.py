@@ -169,6 +169,17 @@ def linear_confounded(
         ("c1", "outcome"),
         ("c2", "outcome"),
     )
+    covariance = sem_covariance(
+        {
+            "treatment": {"c1": 0.7, "c2": 0.3},
+            "outcome": {"treatment": effect, "c1": confounder_strength, "c2": -0.6},
+        },
+        {"c1": 1.0, "c2": 1.0, "treatment": 1.0, "outcome": 1.0},
+        ("c1", "c2", "treatment", "outcome"),
+    )
+    naive_plim = ols_plim(
+        covariance, ("c1", "c2", "treatment", "outcome"), "outcome", ("treatment",)
+    )
     return SyntheticDataset(
         frame=frame,
         treatment="treatment",
@@ -177,7 +188,13 @@ def linear_confounded(
         true_edges=edges,
         ate=effect,
         cate=np.full(n, effect, dtype=np.float64),
-        meta={"design": "linear_confounded", "seed": seed, "n": n, "population_ate": effect},
+        meta={
+            "design": "linear_confounded",
+            "seed": seed,
+            "n": n,
+            "population_ate": effect,
+            "naive_plim": naive_plim,
+        },
     )
 
 

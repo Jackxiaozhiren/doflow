@@ -20,6 +20,7 @@ from doflow.discovery.llm_prior import (
     build_prior_prompt,
     extract_prior,
 )
+from doflow.discovery.metrics import directed_shd, skeleton_shd, structural_f1
 from doflow.discovery.statistical import (
     SUPPORTED_ALGORITHMS,
     Algorithm,
@@ -43,9 +44,12 @@ __all__ = [
     "ProvenanceEdge",
     "TierConstraint",
     "build_prior_prompt",
+    "directed_shd",
     "extract_prior",
     "has_cycle",
     "merge",
     "notears",
     "run_discovery",
+    "skeleton_shd",
+    "structural_f1",
 ]

@@ -97,6 +97,12 @@ DirectLiNGAM 的高斯数据结果不作结构恢复声称：高斯噪声下其�
 `x0 → x2` 的 provenance 为 `llm_prior`。人工锁定边成环时抛 `CycleError`，统计边成环时
 按 `would_create_cycle` 原因丢弃；`has_cycle` 为 Kahn 拓扑排序，O(V+E)。
 
+结构恢复指标位于 `discovery/metrics.py`：`skeleton_shd`（忽略方向）、`directed_shd`
+（加边 / 删边 / 反转边各计 1）、`structural_f1`，Phase 5 论文基准直接复用。PC/GES 的
+CPDAG 未定向边保留在 `DiscoveryResult.undirected_edges` 与 `HybridGraph.undirected_edges`，
+可由 `temporal_tiers`、人工锁定边定向；未能定向的边仍显式暴露给前端提示用户，只有已定向
+无环边进入下游 DoWhy。NOTEARS 的 `standardize: bool = True` 可显式关闭（量纲权衡见 ADR 0003）。
+
 ## 合成真值 DGP（Phase 0 交付物）
 
 `src/doflow/dgp/synthetic.py` 提供 5 类携带解析真值的生成器，全部可复现（固定 seed，

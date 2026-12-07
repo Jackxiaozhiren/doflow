@@ -8,23 +8,8 @@ import pytest
 from doflow.dgp.synthetic import CausalDAGDataset, linear_confounded, lingam_non_gaussian
 from doflow.discovery.hybrid_merger import has_cycle, merge
 from doflow.discovery.llm_prior import DomainPrior, EdgeConstraint
+from doflow.discovery.metrics import directed_shd, skeleton_shd, structural_f1
 from doflow.discovery.statistical import SUPPORTED_ALGORITHMS, DiscoveryResult, run_discovery
-
-
-def skeleton_shd(estimated: np.ndarray, truth: np.ndarray) -> int:
-    """Number of skeleton entries that differ, counted once per unordered pair."""
-    return int(np.sum(np.triu(np.abs(estimated - truth), 1) > 0))
-
-
-def structural_f1(estimated: np.ndarray, truth: np.ndarray) -> float:
-    predicted = set(map(tuple, np.argwhere(estimated > 0)))
-    actual = set(map(tuple, np.argwhere(truth > 0)))
-    if not predicted or not actual:
-        return 0.0
-    precision = len(predicted & actual) / len(predicted)
-    recall = len(predicted & actual) / len(actual)
-    return 2.0 * precision * recall / (precision + recall)
-
 
 LINEAR = linear_confounded(n=4000, seed=7)
 LINEAR_DAG = CausalDAGDataset(
@@ -128,3 +113,42 @@ def test_all_algorithms_share_the_same_contract() -> None:
 def test_discovery_rejects_invalid_inputs(frame, kwargs, message: str) -> None:
     with pytest.raises(ValueError, match=message):
         run_discovery(frame, **kwargs)
+
+
+def test_directed_shd_counts_insertions_deletions_and_reversals() -> None:
+    truth = np.array([[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [0.0, 0.0, 0.0]])
+    assert directed_shd(truth, truth) == 0
+
+    deletion = truth.copy()
+    deletion[0, 1] = 0.0
+    assert directed_shd(deletion, truth) == 1
+
+    insertion = truth.copy()
+    insertion[2, 0] = 1.0
+    assert directed_shd(insertion, truth) == 1
+
+    reversal = truth.copy()
+    reversal[0, 1], reversal[1, 0] = 0.0, 1.0
+    assert directed_shd(reversal, truth) == 1
+    assert skeleton_shd(reversal, truth) == 0  # skeleton ignores direction
+    assert directed_shd(np.eye(3), truth) > 0  # diagonal errors are counted
+
+
+@pytest.mark.parametrize("algorithm", ["pc", "ges"])
+def test_cpdag_partitions_skeleton_into_directed_and_undirected(algorithm: str) -> None:
+    result = run_discovery(LINEAR_DAG.frame, algorithm)  # type: ignore[arg-type]
+    directed_pairs = {frozenset(edge) for edge in result.edges()}
+    undirected_pairs = {frozenset(edge) for edge in result.undirected_edges}
+    skeleton_pairs = {frozenset(edge) for edge in result.skeleton_edges()}
+    assert directed_pairs.isdisjoint(undirected_pairs)
+    assert directed_pairs | undirected_pairs == skeleton_pairs
+    assert result.metadata["cpdag_undirected_edges"] == len(result.undirected_edges)
+
+
+def test_notears_standardize_switch_is_explicit_and_recorded() -> None:
+    frame = LINEAR_DAG.frame
+    standardized = run_discovery(frame, "notears", standardize=True)
+    raw_units = run_discovery(frame, "notears", standardize=False)
+    assert standardized.metadata["standardize"] is True
+    assert raw_units.metadata["standardize"] is False
+    assert not np.array_equal(standardized.adjacency, raw_units.adjacency)

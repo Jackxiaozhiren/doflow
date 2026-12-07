@@ -17,17 +17,25 @@ from doflow.discovery.statistical import DiscoveryResult
 COLUMNS = ("a", "b", "c")
 
 
-def make_result(edges: tuple[tuple[str, str], ...], *, undirected: int = 0) -> DiscoveryResult:
+def make_result(
+    edges: tuple[tuple[str, str], ...],
+    *,
+    undirected: tuple[tuple[str, str], ...] = (),
+) -> DiscoveryResult:
     position = {node: index for index, node in enumerate(COLUMNS)}
     adjacency = np.zeros((3, 3), dtype=np.float64)
     for source, target in edges:
         adjacency[position[source], position[target]] = 1.0
+    for source, target in undirected:
+        adjacency[position[source], position[target]] = 0.0
+        adjacency[position[target], position[source]] = 0.0
     return DiscoveryResult(
         COLUMNS,
         adjacency,
         np.maximum(adjacency, adjacency.T),
         "pc",
-        {"cpdag_undirected_edges": undirected},
+        {"cpdag_undirected_edges": len(undirected)},
+        undirected,
     )
 
 
@@ -99,11 +107,37 @@ def test_unknown_lock_node_fails_fast() -> None:
         merge(make_result(()), DomainPrior(), (LockedEdge("ghost", "a"),))
 
 
-def test_metadata_records_undirected_edges_left_unoriented() -> None:
-    graph = merge(make_result((("a", "b"),), undirected=3), DomainPrior())
-    assert graph.metadata["cpdag_undirected_skipped"] == 3
+def test_unresolvable_undirected_edges_remain_exposed_to_the_frontend() -> None:
+    graph = merge(make_result((("a", "b"),), undirected=(("b", "c"),)), DomainPrior())
+    assert graph.undirected_edges == (("b", "c"),)
+    assert graph.metadata["undirected_remaining"] == 1
+    assert graph.metadata["undirected_resolved"] == 0
     assert graph.metadata["statistical"] == 1
     assert graph.adjacency().shape == (3, 3)
+
+
+def test_temporal_tiers_orient_cpdag_undirected_edges() -> None:
+    prior = DomainPrior(
+        temporal_tiers=[
+            TierConstraint(node="a", tier=0, rationale="该节点在时间顺序上发生最早"),
+            TierConstraint(node="b", tier=2, rationale="该节点在时间顺序上发生最晚"),
+        ]
+    )
+    graph = merge(make_result((), undirected=(("a", "b"),)), prior)
+    assert graph.provenance_of("a", "b") == "llm_prior"
+    assert "temporal_tiers" in graph.edges[0].rationale
+    assert graph.undirected_edges == ()
+    assert graph.metadata["undirected_resolved"] == 1
+
+
+def test_lock_orients_an_undirected_edge() -> None:
+    graph = merge(
+        make_result((), undirected=(("a", "b"),)),
+        DomainPrior(),
+        (LockedEdge("b", "a", "人工确认方向"),),
+    )
+    assert graph.provenance_of("b", "a") == "user_locked"
+    assert graph.undirected_edges == ()
 
 
 def test_has_cycle_directly() -> None:
