@@ -2,8 +2,8 @@
 
 开源本地 AI 因果推演与 What-If 商业决策沙盒。所有计算在本机执行，零付费云资源依赖。
 
-> 当前处于 **Phase 1**：工程脚手架、合成真值 DGP 基座与混合因果发现引擎已完成并通过门禁；
-> 识别与估算引擎（Phase 2）、API/CLI 业务命令（Phase 3）、交互前端（Phase 4）
+> 当前处于 **Phase 2**：工程脚手架、合成真值 DGP 基座、混合因果发现与识别/估计/反驳
+> 引擎已完成并通过门禁；API/CLI 业务命令（Phase 3）、交互前端（Phase 4）
 > 尚未交付。本 README 只描述已真实存在的能力。
 
 ## 设计原则
@@ -48,15 +48,15 @@ npm run build
 | `DOFLOW_OLLAMA_HOST` | 默认 `http://localhost:11434` |
 | `VITE_DEMO_MODE` | 设为 `static` 时前端读取预计算快照 |
 
-## 质量门禁（本机实测，2026-12-06，含 Phase 1）
+## 质量门禁（本机实测，2026-12-07，含 Phase 2）
 
 | 门禁 | 命令 | 结果 |
 | --- | --- | --- |
 | 依赖锁定 | `uv lock` / `uv sync` | 依赖已锁定，含 `httpx`（LLM 适配器） |
 | Lint | `ruff check .` | All checks passed |
-| 格式 | `ruff format --check .` | 23 files already formatted |
-| 类型 | `mypy --strict src` | Success: no issues found in 11 source files |
-| 真值数学 | `pytest -q --cov=src/doflow` | 78 passed，语句/分支覆盖率 **97%** |
+| 格式 | `ruff format --check .` | 36 files already formatted |
+| 类型 | `mypy --strict src` | Success: no issues found in 21 source files |
+| 真值数学 | `pytest -q --cov=src/doflow` | 99 passed，语句/分支覆盖率 **92%** |
 | 前端类型 | `npm run typecheck`（strict + noUncheckedIndexedAccess） | 通过 |
 | 前端 Lint | `npm run lint`（eslint + typescript-eslint type-checked） | 通过 |
 | 前端构建 | `npm run build` | 222.86 kB JS（gzip 70.37 kB）/ 11.03 kB CSS |
@@ -102,6 +102,24 @@ DirectLiNGAM 的高斯数据结果不作结构恢复声称：高斯噪声下其�
 CPDAG 未定向边保留在 `DiscoveryResult.undirected_edges` 与 `HybridGraph.undirected_edges`，
 可由 `temporal_tiers`、人工锁定边定向；未能定向的边仍显式暴露给前端提示用户，只有已定向
 无环边进入下游 DoWhy。NOTEARS 的 `standardize: bool = True` 可显式关闭（量纲权衡见 ADR 0003）。
+
+## Phase 2 数学验收（真实终端输出）
+
+| 指标 | 数值 |
+| --- | --- |
+| ATE 偏差（12 个 seed，n=1500） | 平均 `-0.0063`，最大绝对误差 `0.0564` |
+| 95% CI 覆盖率 | **12/12** |
+| 非线性异质 DGP（CausalForestDML） | ATE `1.4485`（真值 `1.4772`），PEHE `0.2956`，CATE 相关 `0.9674` |
+| DiD 事件研究（n=120 区域 × 8 期） | ATT `2.4269`（真值 `2.5`，误差 `0.0731`），平行趋势 p=`0.8624` |
+| 合成控制（12 供体） | 效应 `3.0350`（真值 `3.0`，误差 `0.0350`），pre-RMSPE `0.0112`，置换 p=`0.0769` |
+| Cinelli-Hazlett 不动点 | `R²_dz=0.6374 ⇒ R²_yz=0.6374`，调整后估计 ≈0 |
+| 遮蔽型隐藏混淆 | RV_q `0.6374 → 0.1174`，RV_q,0.05 `0.6186 → 0.0659`，评级 **GREEN → YELLOW** |
+| What-If 剂量网格（来自 estimator） | 剂量 0.5/1.0/1.5 → 效应 `1.0179/2.0358/3.0537`，区间逐点来自 `effect_inference` |
+
+`inference/` 提供 DoWhy 最小后门识别、LinearDML/CausalForestDML/DRLearner、
+事件研究 DiD、凸权重合成控制与真实预测驱动的剂量-响应网格；
+`refutation/` 提供三项重拟合反驳门禁、精确 Cinelli-Hazlett RV 与二维等高线、红绿灯评级。
+数学口径与已否决的假精度做法见 `docs/adr/0004`。
 
 ## 合成真值 DGP（Phase 0 交付物）
 
