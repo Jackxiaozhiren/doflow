@@ -1,0 +1,191 @@
+{
+  "cpdag_skeleton_shd": 2,
+  "data_fingerprint": "774e1a1cdf4efecfab5247fb0ef7cca5bff0a6e81520e163d814f1cf01b6c8be",
+  "decision": "预算固定时券面额与投放人群如何组合，才能避免对忠诚客的纯补贴？",
+  "engine_version": "0.1.0",
+  "estimate": {
+    "ate": 8.530469,
+    "ci_high": 9.593882,
+    "ci_low": 7.467055,
+    "method": "causal_forest"
+  },
+  "extras": {
+    "groups": [
+      {
+        "mean_cate": 15.879127,
+        "n": 3920,
+        "negative_share": 0.0,
+        "segment": "0.0"
+      },
+      {
+        "mean_cate": -2.562308,
+        "n": 2537,
+        "negative_share": 1.0,
+        "segment": "1.0"
+      },
+      {
+        "mean_cate": 8.342954,
+        "n": 3543,
+        "negative_share": 0.0,
+        "segment": "2.0"
+      }
+    ]
+  },
+  "graph": {
+    "edges": [
+      {
+        "provenance": "statistical",
+        "source": "coupon_issued",
+        "target": "gross_margin_30d"
+      },
+      {
+        "provenance": "statistical",
+        "source": "coupon_amount",
+        "target": "coupon_issued"
+      },
+      {
+        "provenance": "statistical",
+        "source": "coupon_amount",
+        "target": "gross_margin_30d"
+      },
+      {
+        "provenance": "statistical",
+        "source": "orders_30d",
+        "target": "coupon_issued"
+      },
+      {
+        "provenance": "statistical",
+        "source": "segment",
+        "target": "gross_margin_30d"
+      }
+    ],
+    "undirected_edges": []
+  },
+  "graph_source": "pc_cpdag",
+  "identification": {
+    "adjustment_set": [
+      "coupon_amount"
+    ],
+    "identifiable": true
+  },
+  "refutations": [
+    {
+      "detail": "安慰剂 ATE=+0.0605，相对原估计 0.007",
+      "name": "placebo_treatment",
+      "passed": true,
+      "statistic": 0.007094,
+      "threshold": 0.25
+    },
+    {
+      "detail": "注入独立共同原因后相对变化 0.000",
+      "name": "random_common_cause",
+      "passed": true,
+      "statistic": 0.0,
+      "threshold": 0.1
+    },
+    {
+      "detail": "5 次 80% 子样本重抽样的平均相对变化 0.017",
+      "name": "data_subset",
+      "passed": true,
+      "statistic": 0.017381,
+      "threshold": 0.15
+    }
+  ],
+  "rows": 10000,
+  "scenario": "coupon",
+  "scorecard": {
+    "rating": "GREEN",
+    "reasons": [
+      "三项反驳通过且 RV_q / RV_q,alpha 均达到高置信阈值"
+    ]
+  },
+  "seed": 7,
+  "sensitivity": {
+    "contour": [
+      {
+        "adjusted_estimate": 10.603247,
+        "r2_dz": 0.0,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 5.865137,
+        "r2_dz": 0.063333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 3.663835,
+        "r2_dz": 0.126667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 1.778225,
+        "r2_dz": 0.19,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.040401,
+        "r2_dz": 0.253333,
+        "r2_yz": 0.990452
+      },
+      {
+        "adjusted_estimate": 0.237366,
+        "r2_dz": 0.316667,
+        "r2_yz": 0.698361
+      },
+      {
+        "adjusted_estimate": 0.314279,
+        "r2_dz": 0.38,
+        "r2_yz": 0.520222
+      },
+      {
+        "adjusted_estimate": 0.372187,
+        "r2_dz": 0.443333,
+        "r2_yz": 0.395861
+      },
+      {
+        "adjusted_estimate": 0.424398,
+        "r2_dz": 0.506667,
+        "r2_yz": 0.303845
+      },
+      {
+        "adjusted_estimate": 0.477156,
+        "r2_dz": 0.57,
+        "r2_yz": 0.232978
+      },
+      {
+        "adjusted_estimate": 0.53533,
+        "r2_dz": 0.633333,
+        "r2_yz": 0.176748
+      },
+      {
+        "adjusted_estimate": 0.604665,
+        "r2_dz": 0.696667,
+        "r2_yz": 0.131102
+      },
+      {
+        "adjusted_estimate": 0.694379,
+        "r2_dz": 0.76,
+        "r2_yz": 0.093386
+      },
+      {
+        "adjusted_estimate": 0.8233,
+        "r2_dz": 0.823333,
+        "r2_yz": 0.061814
+      },
+      {
+        "adjusted_estimate": 1.042396,
+        "r2_dz": 0.886667,
+        "r2_yz": 0.035191
+      },
+      {
+        "adjusted_estimate": 1.587412,
+        "r2_dz": 0.95,
+        "r2_yz": 0.012885
+      }
+    ],
+    "partial_r2_treatment": 0.338622,
+    "rv_q": 0.436732,
+    "rv_q_alpha": 0.426013
+  },
+  "title": "优惠券异质性 Uplift"
+}

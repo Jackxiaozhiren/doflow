@@ -1,0 +1,47 @@
+{
+  "engine_version": "0.1.0",
+  "generated_at_utc": "2026-12-08T12:34:22.982394+00:00",
+  "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
+  "scenarios": {
+    "coupon": {
+      "data_fingerprint": "774e1a1cdf4efecfab5247fb0ef7cca5bff0a6e81520e163d814f1cf01b6c8be",
+      "engine_version": "0.1.0",
+      "file": "coupon.json",
+      "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
+      "runtime_seconds": 8.055,
+      "snapshot_sha256": "080574364187b67d8a42b8f6f28c26eb13cd67f1e6fc478cebffecd592e74859"
+    },
+    "marketing": {
+      "data_fingerprint": "b4c52ab1caad884a6486325ec9fd765bcddd1489a15c6aca2849fcf7c74138bc",
+      "engine_version": "0.1.0",
+      "file": "marketing.json",
+      "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
+      "runtime_seconds": 0.143,
+      "snapshot_sha256": "7bc0fc0b46ac806c37ae28c5facf990b66d7482b25c8e459a02814846b8bd5b1"
+    },
+    "policy": {
+      "data_fingerprint": "9a87601e1b7433c0b01ba09e775cd9e14f5b85b0ff9c056760b7ebb41d575638",
+      "engine_version": "0.1.0",
+      "file": "policy.json",
+      "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
+      "runtime_seconds": 0.479,
+      "snapshot_sha256": "1c8b0189738bd0c5023d74cf3efed28dd92aa3ce4b20b87f24c17ad863c11e0c"
+    },
+    "pricing": {
+      "data_fingerprint": "8e54eef437c590fb987f4641e2ae086300e1d1306ac6ebcd1227e1b1651e3bc6",
+      "engine_version": "0.1.0",
+      "file": "pricing.json",
+      "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
+      "runtime_seconds": 0.259,
+      "snapshot_sha256": "6493ae5675367844c7e884a1bb795fe744196fb11d50d0458cc8a8c1c97209dc"
+    },
+    "retention": {
+      "data_fingerprint": "aa067039e7a03a799efc126eb5c58abebfc873e6f7341119a1134a238e04cadb",
+      "engine_version": "0.1.0",
+      "file": "retention.json",
+      "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
+      "runtime_seconds": 19.062,
+      "snapshot_sha256": "28c66fc88c00ec8c7112f617cfd6ac1d81b1275dc2f2702fbe93845cf5e2cc8c"
+    }
+  }
+}

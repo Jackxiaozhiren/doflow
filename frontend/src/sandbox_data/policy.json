@@ -1,0 +1,176 @@
+{
+  "cpdag_skeleton_shd": 3,
+  "data_fingerprint": "9a87601e1b7433c0b01ba09e775cd9e14f5b85b0ff9c056760b7ebb41d575638",
+  "decision": "政策带来的 GMV 指数真实增量是多少，平行趋势是否成立，单一试点能否复现？",
+  "engine_version": "0.1.0",
+  "estimate": {
+    "ate": 1.856493,
+    "ci_high": 9.400476,
+    "ci_low": -5.687489,
+    "method": "linear_dml"
+  },
+  "extras": {
+    "did_att": 4.128851,
+    "did_pre_trend_p": 0.968273,
+    "n_donors": 24,
+    "n_units": 180,
+    "placebo_p": 0.04,
+    "placebo_ratios": [
+      0.938086,
+      1.790745,
+      1.541529,
+      0.421743,
+      2.265692,
+      0.684707,
+      1.498898,
+      1.252258,
+      1.024018,
+      0.836218,
+      0.900925,
+      1.505852,
+      1.896585,
+      0.768709,
+      1.233079,
+      1.212517,
+      1.388811,
+      1.487925,
+      0.820028,
+      1.742799,
+      0.814581,
+      1.38345,
+      0.712801,
+      1.349502
+    ],
+    "synthetic_effect": 4.186591,
+    "synthetic_pre_rmspe": 0.012794
+  },
+  "graph": {
+    "edges": [],
+    "undirected_edges": []
+  },
+  "graph_source": "analytic_dag_fallback",
+  "identification": {
+    "adjustment_set": [],
+    "identifiable": true
+  },
+  "refutations": [
+    {
+      "detail": "安慰剂 ATE=-0.0336，相对原估计 0.018",
+      "name": "placebo_treatment",
+      "passed": true,
+      "statistic": 0.018079,
+      "threshold": 0.25
+    },
+    {
+      "detail": "注入独立共同原因后相对变化 0.000",
+      "name": "random_common_cause",
+      "passed": true,
+      "statistic": 0.0,
+      "threshold": 0.1
+    },
+    {
+      "detail": "5 次 80% 子样本重抽样的平均相对变化 0.120",
+      "name": "data_subset",
+      "passed": true,
+      "statistic": 0.119641,
+      "threshold": 0.15
+    }
+  ],
+  "rows": 2160,
+  "scenario": "policy",
+  "scorecard": {
+    "rating": "GREEN",
+    "reasons": [
+      "三项反驳通过且 RV_q / RV_q,alpha 均达到高置信阈值"
+    ]
+  },
+  "seed": 7,
+  "sensitivity": {
+    "contour": [
+      {
+        "adjusted_estimate": 4.132986,
+        "r2_dz": 0.0,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 3.480795,
+        "r2_dz": 0.063333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 3.177791,
+        "r2_dz": 0.126667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 2.91824,
+        "r2_dz": 0.19,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 2.672041,
+        "r2_dz": 0.253333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 2.425584,
+        "r2_dz": 0.316667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 2.169413,
+        "r2_dz": 0.38,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 1.894684,
+        "r2_dz": 0.443333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 1.591183,
+        "r2_dz": 0.506667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 1.245272,
+        "r2_dz": 0.57,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.83665,
+        "r2_dz": 0.633333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.331937,
+        "r2_dz": 0.696667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.091785,
+        "r2_dz": 0.76,
+        "r2_yz": 0.819816
+      },
+      {
+        "adjusted_estimate": 0.171819,
+        "r2_dz": 0.823333,
+        "r2_yz": 0.535209
+      },
+      {
+        "adjusted_estimate": 0.262434,
+        "r2_dz": 0.886667,
+        "r2_yz": 0.304397
+      },
+      {
+        "adjusted_estimate": 0.44598,
+        "r2_dz": 0.95,
+        "r2_yz": 0.113734
+      }
+    ],
+    "partial_r2_treatment": 2.71535,
+    "rv_q": 0.77742,
+    "rv_q_alpha": 0.770007
+  },
+  "title": "区域新功能 / 政策上线评估"
+}

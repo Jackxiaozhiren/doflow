@@ -1,0 +1,286 @@
+{
+  "cpdag_skeleton_shd": 10,
+  "data_fingerprint": "b4c52ab1caad884a6486325ec9fd765bcddd1489a15c6aca2849fcf7c74138bc",
+  "decision": "追加 10% 预算该投给哪个渠道，跨渠道转移预算的边际增量是多少？",
+  "engine_version": "0.1.0",
+  "estimate": {
+    "ate": 6.419968,
+    "ci_high": 7.448606,
+    "ci_low": 5.39133,
+    "method": "linear_dml"
+  },
+  "extras": {
+    "curve": [
+      {
+        "budget_kcny": 15.05489,
+        "ci_high": 62.518149,
+        "ci_low": 47.196964,
+        "effect": 54.857557
+      },
+      {
+        "budget_kcny": 16.829584,
+        "ci_high": 72.555022,
+        "ci_low": 55.018156,
+        "effect": 63.786589
+      },
+      {
+        "budget_kcny": 18.604278,
+        "ci_high": 82.227562,
+        "ci_low": 62.637229,
+        "effect": 72.432395
+      },
+      {
+        "budget_kcny": 20.378972,
+        "ci_high": 91.536181,
+        "ci_low": 70.053772,
+        "effect": 80.794976
+      },
+      {
+        "budget_kcny": 22.153666,
+        "ci_high": 100.481345,
+        "ci_low": 77.267319,
+        "effect": 88.874332
+      },
+      {
+        "budget_kcny": 23.92836,
+        "ci_high": 109.063585,
+        "ci_low": 84.277339,
+        "effect": 96.670462
+      },
+      {
+        "budget_kcny": 25.703054,
+        "ci_high": 117.283507,
+        "ci_low": 91.083226,
+        "effect": 104.183366
+      },
+      {
+        "budget_kcny": 27.477748,
+        "ci_high": 125.141805,
+        "ci_low": 97.684286,
+        "effect": 111.413045
+      },
+      {
+        "budget_kcny": 29.252441,
+        "ci_high": 132.63928,
+        "ci_low": 104.079718,
+        "effect": 118.359499
+      },
+      {
+        "budget_kcny": 31.027135,
+        "ci_high": 139.776855,
+        "ci_low": 110.268598,
+        "effect": 125.022727
+      },
+      {
+        "budget_kcny": 32.801829,
+        "ci_high": 146.555607,
+        "ci_low": 116.249851,
+        "effect": 131.402729
+      },
+      {
+        "budget_kcny": 34.576523,
+        "ci_high": 152.976788,
+        "ci_low": 122.022224,
+        "effect": 137.499506
+      },
+      {
+        "budget_kcny": 36.351217,
+        "ci_high": 159.041867,
+        "ci_low": 127.584247,
+        "effect": 143.313057
+      },
+      {
+        "budget_kcny": 38.125911,
+        "ci_high": 164.752578,
+        "ci_low": 132.934188,
+        "effect": 148.843383
+      },
+      {
+        "budget_kcny": 39.900605,
+        "ci_high": 170.11097,
+        "ci_low": 138.069997,
+        "effect": 154.090483
+      },
+      {
+        "budget_kcny": 41.675299,
+        "ci_high": 175.119485,
+        "ci_low": 142.989231,
+        "effect": 159.054358
+      },
+      {
+        "budget_kcny": 43.449992,
+        "ci_high": 179.781046,
+        "ci_low": 147.688968,
+        "effect": 163.735007
+      },
+      {
+        "budget_kcny": 45.224686,
+        "ci_high": 184.099165,
+        "ci_low": 152.165697,
+        "effect": 168.132431
+      },
+      {
+        "budget_kcny": 46.99938,
+        "ci_high": 188.078089,
+        "ci_low": 156.415169,
+        "effect": 172.246629
+      }
+    ],
+    "diminishing_returns": true
+  },
+  "graph": {
+    "edges": [
+      {
+        "provenance": "statistical",
+        "source": "budget_kcny",
+        "target": "conversions"
+      },
+      {
+        "provenance": "statistical",
+        "source": "search_share",
+        "target": "conversions"
+      },
+      {
+        "provenance": "statistical",
+        "source": "social_share",
+        "target": "conversions"
+      },
+      {
+        "provenance": "statistical",
+        "source": "display_share",
+        "target": "conversions"
+      },
+      {
+        "provenance": "statistical",
+        "source": "affiliate_share",
+        "target": "conversions"
+      }
+    ],
+    "undirected_edges": []
+  },
+  "graph_source": "analytic_dag_fallback",
+  "identification": {
+    "adjustment_set": [],
+    "identifiable": true
+  },
+  "refutations": [
+    {
+      "detail": "安慰剂 ATE=+0.0687，相对原估计 0.011",
+      "name": "placebo_treatment",
+      "passed": true,
+      "statistic": 0.010706,
+      "threshold": 0.25
+    },
+    {
+      "detail": "注入独立共同原因后相对变化 0.000",
+      "name": "random_common_cause",
+      "passed": true,
+      "statistic": 0.0,
+      "threshold": 0.1
+    },
+    {
+      "detail": "5 次 80% 子样本重抽样的平均相对变化 0.014",
+      "name": "data_subset",
+      "passed": true,
+      "statistic": 0.014365,
+      "threshold": 0.15
+    }
+  ],
+  "rows": 7500,
+  "scenario": "marketing",
+  "scorecard": {
+    "rating": "GREEN",
+    "reasons": [
+      "三项反驳通过且 RV_q / RV_q,alpha 均达到高置信阈值"
+    ]
+  },
+  "seed": 7,
+  "sensitivity": {
+    "contour": [
+      {
+        "adjusted_estimate": 2.878643,
+        "r2_dz": 0.0,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 1.927853,
+        "r2_dz": 0.063333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 1.486121,
+        "r2_dz": 0.126667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 1.107739,
+        "r2_dz": 0.19,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.74882,
+        "r2_dz": 0.253333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.389524,
+        "r2_dz": 0.316667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.016069,
+        "r2_dz": 0.38,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.05566,
+        "r2_dz": 0.443333,
+        "r2_yz": 0.748445
+      },
+      {
+        "adjusted_estimate": 0.07716,
+        "r2_dz": 0.506667,
+        "r2_yz": 0.571574
+      },
+      {
+        "adjusted_estimate": 0.094716,
+        "r2_dz": 0.57,
+        "r2_yz": 0.437308
+      },
+      {
+        "adjusted_estimate": 0.111799,
+        "r2_dz": 0.633333,
+        "r2_yz": 0.331503
+      },
+      {
+        "adjusted_estimate": 0.130546,
+        "r2_dz": 0.696667,
+        "r2_yz": 0.245945
+      },
+      {
+        "adjusted_estimate": 0.153474,
+        "r2_dz": 0.76,
+        "r2_yz": 0.175413
+      },
+      {
+        "adjusted_estimate": 0.185167,
+        "r2_dz": 0.823333,
+        "r2_yz": 0.116435
+      },
+      {
+        "adjusted_estimate": 0.237606,
+        "r2_dz": 0.886667,
+        "r2_yz": 0.066684
+      },
+      {
+        "adjusted_estimate": 0.365654,
+        "r2_dz": 0.95,
+        "r2_yz": 0.02486
+      }
+    ],
+    "partial_r2_treatment": 0.619804,
+    "rv_q": 0.536173,
+    "rv_q_alpha": 0.526277
+  },
+  "title": "多渠道营销预算重分配"
+}

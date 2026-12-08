@@ -21,6 +21,9 @@ test-results/
 # DoFlow runtime artefacts
 sandbox_data/
 snapshots/
+# Committed offline snapshots consumed by the frontend
+!frontend/src/sandbox_data/
+!frontend/src/sandbox_data/*.json
 .env
 .env.local
 

@@ -1,0 +1,377 @@
+{
+  "cpdag_skeleton_shd": 0,
+  "data_fingerprint": "8e54eef437c590fb987f4641e2ae086300e1d1306ac6ebcd1227e1b1651e3bc6",
+  "decision": "若整体提价 3%，GMV 与毛利如何变化，哪些用户群应保持原价？",
+  "engine_version": "0.1.0",
+  "estimate": {
+    "ate": -1.522694,
+    "ci_high": -1.411349,
+    "ci_low": -1.634039,
+    "method": "linear_dml"
+  },
+  "extras": {
+    "curve": [
+      {
+        "ci_high": 0.582821,
+        "ci_low": 0.503393,
+        "effect_log_units": 0.543107,
+        "predicted_units": 660.939,
+        "price": 0.7,
+        "profit": 83.951
+      },
+      {
+        "ci_high": 0.483738,
+        "ci_low": 0.417813,
+        "effect_log_units": 0.450775,
+        "predicted_units": 602.646,
+        "price": 0.743759,
+        "profit": 102.918
+      },
+      {
+        "ci_high": 0.384654,
+        "ci_low": 0.332233,
+        "effect_log_units": 0.358444,
+        "predicted_units": 549.494,
+        "price": 0.790254,
+        "profit": 119.389
+      },
+      {
+        "ci_high": 0.285571,
+        "ci_low": 0.246653,
+        "effect_log_units": 0.266112,
+        "predicted_units": 501.03,
+        "price": 0.839655,
+        "profit": 133.611
+      },
+      {
+        "ci_high": 0.186488,
+        "ci_low": 0.161073,
+        "effect_log_units": 0.173781,
+        "predicted_units": 456.841,
+        "price": 0.892145,
+        "profit": 145.806
+      },
+      {
+        "ci_high": 0.087405,
+        "ci_low": 0.075493,
+        "effect_log_units": 0.081449,
+        "predicted_units": 416.549,
+        "price": 0.947915,
+        "profit": 156.178
+      },
+      {
+        "ci_high": -0.010087,
+        "ci_low": -0.011678,
+        "effect_log_units": -0.010882,
+        "predicted_units": 379.81,
+        "price": 1.007172,
+        "profit": 164.91
+      },
+      {
+        "ci_high": -0.095667,
+        "ci_low": -0.110761,
+        "effect_log_units": -0.103214,
+        "predicted_units": 346.312,
+        "price": 1.070134,
+        "profit": 172.17
+      },
+      {
+        "ci_high": -0.181247,
+        "ci_low": -0.209845,
+        "effect_log_units": -0.195546,
+        "predicted_units": 315.768,
+        "price": 1.137031,
+        "profit": 178.109
+      },
+      {
+        "ci_high": -0.266827,
+        "ci_low": -0.308928,
+        "effect_log_units": -0.287877,
+        "predicted_units": 287.919,
+        "price": 1.208111,
+        "profit": 182.865
+      },
+      {
+        "ci_high": -0.352406,
+        "ci_low": -0.408011,
+        "effect_log_units": -0.380209,
+        "predicted_units": 262.525,
+        "price": 1.283634,
+        "profit": 186.564
+      },
+      {
+        "ci_high": -0.437986,
+        "ci_low": -0.507094,
+        "effect_log_units": -0.47254,
+        "predicted_units": 239.371,
+        "price": 1.363877,
+        "profit": 189.317
+      },
+      {
+        "ci_high": -0.523566,
+        "ci_low": -0.606177,
+        "effect_log_units": -0.564872,
+        "predicted_units": 218.259,
+        "price": 1.449138,
+        "profit": 191.229
+      },
+      {
+        "ci_high": -0.609146,
+        "ci_low": -0.70526,
+        "effect_log_units": -0.657203,
+        "predicted_units": 199.009,
+        "price": 1.539728,
+        "profit": 192.391
+      },
+      {
+        "ci_high": -0.694726,
+        "ci_low": -0.804343,
+        "effect_log_units": -0.749535,
+        "predicted_units": 181.457,
+        "price": 1.635981,
+        "profit": 192.889
+      },
+      {
+        "ci_high": -0.780306,
+        "ci_low": -0.903427,
+        "effect_log_units": -0.841866,
+        "predicted_units": 165.453,
+        "price": 1.738251,
+        "profit": 192.797
+      },
+      {
+        "ci_high": -0.865886,
+        "ci_low": -1.00251,
+        "effect_log_units": -0.934198,
+        "predicted_units": 150.861,
+        "price": 1.846915,
+        "profit": 192.186
+      },
+      {
+        "ci_high": -0.951466,
+        "ci_low": -1.101593,
+        "effect_log_units": -1.026529,
+        "predicted_units": 137.555,
+        "price": 1.962371,
+        "profit": 191.118
+      },
+      {
+        "ci_high": -1.037046,
+        "ci_low": -1.200676,
+        "effect_log_units": -1.118861,
+        "predicted_units": 125.423,
+        "price": 2.085045,
+        "profit": 189.648
+      },
+      {
+        "ci_high": -1.122626,
+        "ci_low": -1.299759,
+        "effect_log_units": -1.211193,
+        "predicted_units": 114.361,
+        "price": 2.215388,
+        "profit": 187.827
+      },
+      {
+        "ci_high": -1.208206,
+        "ci_low": -1.398842,
+        "effect_log_units": -1.303524,
+        "predicted_units": 104.275,
+        "price": 2.353879,
+        "profit": 185.703
+      },
+      {
+        "ci_high": -1.293786,
+        "ci_low": -1.497926,
+        "effect_log_units": -1.395856,
+        "predicted_units": 95.078,
+        "price": 2.501027,
+        "profit": 183.315
+      },
+      {
+        "ci_high": -1.379366,
+        "ci_low": -1.597009,
+        "effect_log_units": -1.488187,
+        "predicted_units": 86.693,
+        "price": 2.657374,
+        "profit": 180.701
+      },
+      {
+        "ci_high": -1.464946,
+        "ci_low": -1.696092,
+        "effect_log_units": -1.580519,
+        "predicted_units": 79.046,
+        "price": 2.823495,
+        "profit": 177.895
+      },
+      {
+        "ci_high": -1.550526,
+        "ci_low": -1.795175,
+        "effect_log_units": -1.67285,
+        "predicted_units": 72.075,
+        "price": 3.0,
+        "profit": 174.927
+      }
+    ],
+    "optimal_price": 1.635981,
+    "optimal_profit": 192.889,
+    "unit_cost": 0.572983
+  },
+  "graph": {
+    "edges": [
+      {
+        "provenance": "statistical",
+        "source": "log_price",
+        "target": "log_units"
+      },
+      {
+        "provenance": "statistical",
+        "source": "log_competitor_price",
+        "target": "log_price"
+      },
+      {
+        "provenance": "statistical",
+        "source": "log_competitor_price",
+        "target": "log_units"
+      },
+      {
+        "provenance": "statistical",
+        "source": "segment",
+        "target": "log_price"
+      },
+      {
+        "provenance": "statistical",
+        "source": "segment",
+        "target": "log_units"
+      }
+    ],
+    "undirected_edges": []
+  },
+  "graph_source": "analytic_dag_fallback",
+  "identification": {
+    "adjustment_set": [
+      "segment",
+      "log_competitor_price"
+    ],
+    "identifiable": true
+  },
+  "refutations": [
+    {
+      "detail": "安慰剂 ATE=-0.0276，相对原估计 0.018",
+      "name": "placebo_treatment",
+      "passed": true,
+      "statistic": 0.018134,
+      "threshold": 0.25
+    },
+    {
+      "detail": "注入独立共同原因后相对变化 0.000",
+      "name": "random_common_cause",
+      "passed": true,
+      "statistic": 0.0,
+      "threshold": 0.1
+    },
+    {
+      "detail": "5 次 80% 子样本重抽样的平均相对变化 0.007",
+      "name": "data_subset",
+      "passed": true,
+      "statistic": 0.007379,
+      "threshold": 0.15
+    }
+  ],
+  "rows": 9000,
+  "scenario": "pricing",
+  "scorecard": {
+    "rating": "GREEN",
+    "reasons": [
+      "三项反驳通过且 RV_q / RV_q,alpha 均达到高置信阈值"
+    ]
+  },
+  "seed": 7,
+  "sensitivity": {
+    "contour": [
+      {
+        "adjusted_estimate": -1.544423,
+        "r2_dz": 0.0,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": -0.789127,
+        "r2_dz": 0.063333,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": -0.43822,
+        "r2_dz": 0.126667,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": -0.137638,
+        "r2_dz": 0.19,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.025864,
+        "r2_dz": 0.253333,
+        "r2_yz": 0.861401
+      },
+      {
+        "adjusted_estimate": 0.043285,
+        "r2_dz": 0.316667,
+        "r2_yz": 0.644739
+      },
+      {
+        "adjusted_estimate": 0.05422,
+        "r2_dz": 0.38,
+        "r2_yz": 0.494224
+      },
+      {
+        "adjusted_estimate": 0.063119,
+        "r2_dz": 0.443333,
+        "r2_yz": 0.384594
+      },
+      {
+        "adjusted_estimate": 0.07144,
+        "r2_dz": 0.506667,
+        "r2_yz": 0.301328
+      },
+      {
+        "adjusted_estimate": 0.080021,
+        "r2_dz": 0.57,
+        "r2_yz": 0.235948
+      },
+      {
+        "adjusted_estimate": 0.089597,
+        "r2_dz": 0.633333,
+        "r2_yz": 0.183217
+      },
+      {
+        "adjusted_estimate": 0.101095,
+        "r2_dz": 0.696667,
+        "r2_yz": 0.139738
+      },
+      {
+        "adjusted_estimate": 0.116043,
+        "r2_dz": 0.76,
+        "r2_yz": 0.103198
+      },
+      {
+        "adjusted_estimate": 0.137589,
+        "r2_dz": 0.823333,
+        "r2_yz": 0.071953
+      },
+      {
+        "adjusted_estimate": 0.174283,
+        "r2_dz": 0.886667,
+        "r2_yz": 0.044752
+      },
+      {
+        "adjusted_estimate": 0.265709,
+        "r2_dz": 0.95,
+        "r2_yz": 0.02044
+      }
+    ],
+    "partial_r2_treatment": 0.282713,
+    "rv_q": 0.40882,
+    "rv_q_alpha": 0.396878
+  },
+  "title": "电商动态定价"
+}

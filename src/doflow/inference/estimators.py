@@ -17,12 +17,35 @@ from numpy.typing import NDArray
 from scipy.stats import norm
 from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 from sklearn.linear_model import LinearRegression, LogisticRegression
+from sklearn.preprocessing import PolynomialFeatures
 
 FloatArray = NDArray[np.float64]
 
 EstimatorMethod = Literal["linear_dml", "causal_forest", "dr_learner"]
 SUPPORTED_ESTIMATORS: tuple[EstimatorMethod, ...] = ("linear_dml", "causal_forest", "dr_learner")
 Nuisance = Literal["linear", "forest"]
+TreatmentFeaturizer = Literal["none", "polynomial2", "polynomial3"]
+
+
+class _TreatmentPolynomial:
+    """Duck-typed sklearn transformer for EconML's 1-D treatment arrays."""
+
+    def __init__(self, degree: int = 2) -> None:
+        self.degree = degree
+
+    def fit(self, treatment: FloatArray, _y: FloatArray | None = None) -> _TreatmentPolynomial:
+        self.polynomial_ = PolynomialFeatures(self.degree, include_bias=False)
+        self.polynomial_.fit(np.asarray(treatment, dtype=np.float64).reshape(-1, 1))
+        return self
+
+    def transform(self, treatment: FloatArray) -> FloatArray:
+        array: FloatArray = self.polynomial_.transform(
+            np.asarray(treatment, dtype=np.float64).reshape(-1, 1)
+        )
+        return array
+
+    def fit_transform(self, treatment: FloatArray) -> FloatArray:
+        return self.fit(treatment).transform(treatment)
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,6 +60,7 @@ class EffectEstimate:
     discrete_treatment: bool
     modifiers: FloatArray | None
     model: Any = field(repr=False)
+    featurized: bool = False
 
 
 def _nuisance(kind: Nuisance, *, classifier: bool = False, seed: int = 0) -> Any:
@@ -59,12 +83,19 @@ def _fit_model(
     discrete: bool,
     nuisance: Nuisance,
     seed: int,
+    treatment_featurizer: TreatmentFeaturizer,
 ) -> Any:
+    featurizer = (
+        _TreatmentPolynomial(2 if treatment_featurizer == "polynomial2" else 3)
+        if treatment_featurizer != "none"
+        else None
+    )
     if method == "linear_dml":
         return LinearDML(
             model_y=_nuisance(nuisance, seed=seed),
             model_t=_nuisance(nuisance, classifier=discrete, seed=seed),
             discrete_treatment=discrete,
+            treatment_featurizer=featurizer,
             random_state=seed,
         ).fit(y, treatment, X=x, W=w)
     if method == "causal_forest":
@@ -72,6 +103,7 @@ def _fit_model(
             model_y=_nuisance(nuisance, seed=seed),
             model_t=_nuisance(nuisance, classifier=discrete, seed=seed),
             discrete_treatment=discrete,
+            treatment_featurizer=featurizer,
             n_estimators=200,
             min_samples_leaf=10,
             random_state=seed,
@@ -96,6 +128,7 @@ def estimate_effect(
     nuisance: Nuisance = "forest",
     random_state: int = 0,
     alpha: float = 0.05,
+    treatment_featurizer: TreatmentFeaturizer = "none",
 ) -> EffectEstimate:
     """Fit an EconML estimator and derive ATE / CATE with real inference bands."""
     if method not in SUPPORTED_ESTIMATORS:
@@ -110,6 +143,8 @@ def estimate_effect(
 
     treatment_values = frame[treatment].to_numpy(dtype=np.float64)
     discrete = bool(np.all(np.isin(treatment_values, (0.0, 1.0))))
+    if treatment_featurizer != "none" and (method == "dr_learner" or discrete):
+        raise ValueError("treatment featurization requires a continuous DML estimator")
     modifiers = (
         frame[list(effect_modifiers)].to_numpy(dtype=np.float64) if effect_modifiers else None
     )
@@ -124,8 +159,13 @@ def estimate_effect(
         discrete=discrete,
         nuisance=nuisance,
         seed=random_state,
+        treatment_featurizer=treatment_featurizer,
     )
-    inference = model.const_marginal_effect_inference(X=modifiers)
+    inference = (
+        model.effect_inference(X=modifiers, T0=0.0, T1=1.0)
+        if treatment_featurizer != "none"
+        else model.const_marginal_effect_inference(X=modifiers)
+    )
     estimates = np.asarray(inference.point_estimate, dtype=np.float64).reshape(-1)
     stderrs = np.asarray(inference.stderr, dtype=np.float64).reshape(-1)
     n_rows = max(len(estimates), 1)
@@ -158,4 +198,5 @@ def estimate_effect(
         discrete_treatment=discrete,
         modifiers=modifiers,
         model=model,
+        featurized=treatment_featurizer != "none",
     )

@@ -1,0 +1,183 @@
+{
+  "cpdag_skeleton_shd": 1,
+  "data_fingerprint": "aa067039e7a03a799efc126eb5c58abebfc873e6f7341119a1134a238e04cadb",
+  "decision": "有限的人力应覆盖哪个风险带，90 天留存提升几个百分点？",
+  "engine_version": "0.1.0",
+  "estimate": {
+    "ate": 0.103576,
+    "ci_high": 0.140003,
+    "ci_low": 0.06715,
+    "method": "dr_learner"
+  },
+  "extras": {
+    "groups": [
+      {
+        "mean_cate": 0.103189,
+        "n": 3829,
+        "risk_band": "0.0"
+      },
+      {
+        "mean_cate": 0.040982,
+        "n": 2713,
+        "risk_band": "1.0"
+      },
+      {
+        "mean_cate": 0.173267,
+        "n": 2458,
+        "risk_band": "2.0"
+      }
+    ]
+  },
+  "graph": {
+    "edges": [
+      {
+        "provenance": "statistical",
+        "source": "outreach",
+        "target": "retained_90d"
+      },
+      {
+        "provenance": "statistical",
+        "source": "seats",
+        "target": "outreach"
+      },
+      {
+        "provenance": "statistical",
+        "source": "risk_score",
+        "target": "outreach"
+      },
+      {
+        "provenance": "statistical",
+        "source": "risk_score",
+        "target": "retained_90d"
+      }
+    ],
+    "undirected_edges": []
+  },
+  "graph_source": "analytic_dag_fallback",
+  "identification": {
+    "adjustment_set": [
+      "risk_score"
+    ],
+    "identifiable": true
+  },
+  "refutations": [
+    {
+      "detail": "安慰剂 ATE=+0.0022，相对原估计 0.021",
+      "name": "placebo_treatment",
+      "passed": true,
+      "statistic": 0.021026,
+      "threshold": 0.25
+    },
+    {
+      "detail": "注入独立共同原因后相对变化 0.000",
+      "name": "random_common_cause",
+      "passed": true,
+      "statistic": 0.0,
+      "threshold": 0.1
+    },
+    {
+      "detail": "5 次 80% 子样本重抽样的平均相对变化 0.071",
+      "name": "data_subset",
+      "passed": true,
+      "statistic": 0.07135,
+      "threshold": 0.15
+    }
+  ],
+  "rows": 9000,
+  "scenario": "retention",
+  "scorecard": {
+    "rating": "YELLOW",
+    "reasons": [
+      "RV_q=0.140 偏低"
+    ]
+  },
+  "seed": 7,
+  "sensitivity": {
+    "contour": [
+      {
+        "adjusted_estimate": 0.148731,
+        "r2_dz": 0.0,
+        "r2_yz": 1.0
+      },
+      {
+        "adjusted_estimate": 0.01802,
+        "r2_dz": 0.063333,
+        "r2_yz": 0.261941
+      },
+      {
+        "adjusted_estimate": 0.020404,
+        "r2_dz": 0.126667,
+        "r2_yz": 0.117701
+      },
+      {
+        "adjusted_estimate": 0.021737,
+        "r2_dz": 0.19,
+        "r2_yz": 0.071273
+      },
+      {
+        "adjusted_estimate": 0.022918,
+        "r2_dz": 0.253333,
+        "r2_yz": 0.048363
+      },
+      {
+        "adjusted_estimate": 0.024127,
+        "r2_dz": 0.316667,
+        "r2_yz": 0.034731
+      },
+      {
+        "adjusted_estimate": 0.025447,
+        "r2_dz": 0.38,
+        "r2_yz": 0.025706
+      },
+      {
+        "adjusted_estimate": 0.026944,
+        "r2_dz": 0.443333,
+        "r2_yz": 0.019306
+      },
+      {
+        "adjusted_estimate": 0.028691,
+        "r2_dz": 0.506667,
+        "r2_yz": 0.014544
+      },
+      {
+        "adjusted_estimate": 0.030788,
+        "r2_dz": 0.57,
+        "r2_yz": 0.010878
+      },
+      {
+        "adjusted_estimate": 0.03339,
+        "r2_dz": 0.633333,
+        "r2_yz": 0.007984
+      },
+      {
+        "adjusted_estimate": 0.036754,
+        "r2_dz": 0.696667,
+        "r2_yz": 0.00566
+      },
+      {
+        "adjusted_estimate": 0.041359,
+        "r2_dz": 0.76,
+        "r2_yz": 0.003774
+      },
+      {
+        "adjusted_estimate": 0.048242,
+        "r2_dz": 0.823333,
+        "r2_yz": 0.002246
+      },
+      {
+        "adjusted_estimate": 0.060269,
+        "r2_dz": 0.886667,
+        "r2_yz": 0.001037
+      },
+      {
+        "adjusted_estimate": 0.090776,
+        "r2_dz": 0.95,
+        "r2_yz": 0.000183
+      }
+    ],
+    "partial_r2_treatment": 0.022931,
+    "rv_q": 0.140398,
+    "rv_q_alpha": 0.122492
+  },
+  "title": "SaaS 客户成功干预留存"
+}

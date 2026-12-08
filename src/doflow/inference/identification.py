@@ -25,9 +25,9 @@ class IdentificationResult:
 
 
 def _graph_string(graph: HybridGraph) -> str:
-    if not graph.edges:
-        return "digraph { }"
-    body = "; ".join(f"{edge.source} -> {edge.target}" for edge in graph.edges)
+    isolated = "; ".join(node for node in graph.nodes)
+    edges = "; ".join(f"{edge.source} -> {edge.target}" for edge in graph.edges)
+    body = "; ".join(part for part in (isolated, edges) if part)
     return f"digraph {{ {body}; }}"
 
 

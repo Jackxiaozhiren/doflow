@@ -2,9 +2,10 @@
 
 开源本地 AI 因果推演与 What-If 商业决策沙盒。所有计算在本机执行，零付费云资源依赖。
 
-> 当前处于 **Phase 2**：工程脚手架、合成真值 DGP 基座、混合因果发现与识别/估计/反驳
-> 引擎已完成并通过门禁；API/CLI 业务命令（Phase 3）、交互前端（Phase 4）
-> 尚未交付。本 README 只描述已真实存在的能力。
+> 当前处于 **Phase 3**：工程脚手架、真值 DGP、混合因果发现、识别/估计/反驳引擎、
+> 五场景离线快照、FastAPI 服务与 CLI 业务闭环已完成并通过门禁；
+> React 因果画布与实时 What-If 滑块工作台（Phase 4）尚未交付。
+> 本 README 只描述已真实存在的能力。
 
 ## 设计原则
 
@@ -48,15 +49,15 @@ npm run build
 | `DOFLOW_OLLAMA_HOST` | 默认 `http://localhost:11434` |
 | `VITE_DEMO_MODE` | 设为 `static` 时前端读取预计算快照 |
 
-## 质量门禁（本机实测，2026-12-07，含 Phase 2）
+## 质量门禁（本机实测，2026-12-08，含 Phase 3）
 
 | 门禁 | 命令 | 结果 |
 | --- | --- | --- |
 | 依赖锁定 | `uv lock` / `uv sync` | 依赖已锁定，含 `httpx`（LLM 适配器） |
 | Lint | `ruff check .` | All checks passed |
-| 格式 | `ruff format --check .` | 36 files already formatted |
-| 类型 | `mypy --strict src` | Success: no issues found in 21 source files |
-| 真值数学 | `pytest -q --cov=src/doflow` | 99 passed，语句/分支覆盖率 **92%** |
+| 格式 | `ruff format --check .` | 全部文件已格式化 |
+| 类型 | `mypy --strict src` | Success: no issues found in 24 source files；`src/` 下 `# type: ignore` **0 命中** |
+| 真值数学 | `uv run pytest --cov=doflow --cov-report=term-missing` | 111 passed，语句/分支覆盖率 **91%** |
 | 前端类型 | `npm run typecheck`（strict + noUncheckedIndexedAccess） | 通过 |
 | 前端 Lint | `npm run lint`（eslint + typescript-eslint type-checked） | 通过 |
 | 前端构建 | `npm run build` | 222.86 kB JS（gzip 70.37 kB）/ 11.03 kB CSS |
@@ -120,6 +121,24 @@ CPDAG 未定向边保留在 `DiscoveryResult.undirected_edges` 与 `HybridGraph.
 事件研究 DiD、凸权重合成控制与真实预测驱动的剂量-响应网格；
 `refutation/` 提供三项重拟合反驳门禁、精确 Cinelli-Hazlett RV 与二维等高线、红绿灯评级。
 数学口径与已否决的假精度做法见 `docs/adr/0004`。
+
+## Phase 3 交付物与快照实测
+
+- `scripts/build_sandbox_snapshots.py`：真实调用发现/识别/估计/反驳/敏感性/面板引擎，导出
+  `frontend/src/sandbox_data/{pricing,marketing,coupon,retention,policy}.json` 与 `manifest.json`。
+  manifest 记录数据 SHA-256、引擎版本、运行耗时与一键复现命令；幂等性与指纹校验由测试锁定。
+- `src/doflow/server/app.py`：FastAPI 全链路 REST（默认 `DOFLOW_PORT=8001`），支持 CSV 上传、
+  场景载入、发现（含 `undirected_edges`）、边编辑/锁定与防环重算、识别+估计+反驳+敏感性、
+  实时 What-If、Markdown/离线 HTML 简报导出。
+- `doflow serve` / `doflow analyze <csv>` / `doflow bench` 入口；简报为单文件 HTML，零 CDN、零外链。
+
+| 场景 | 真实估计效应 | 评级 | 关键结果 |
+| --- | --- | --- | --- |
+| 定价弹性 | ATE `-1.5227` | GREEN | 内部利润最优价 `1.636`，曲线来自真实剂量网格 |
+| 营销预算 | ATE `+6.4200` | GREEN | 边际报酬递减 `True` |
+| 优惠券 Uplift | ATE `+8.5305` | GREEN | 高响应 `+15.88` / 负效应分群 `−2.56` |
+| SaaS 留存 | ATE `+0.1036` | YELLOW | 含全部 4 门禁与敏感性等高线 |
+| 区域政策 | ATE `+1.8565` | GREEN | 1 处理 + 24 对照，DiD ATT `4.1289`，合成控制 p=`0.0400` |
 
 ## 合成真值 DGP（Phase 0 交付物）
 

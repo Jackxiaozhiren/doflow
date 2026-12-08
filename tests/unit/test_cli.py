@@ -1,8 +1,7 @@
-"""CLI entry-point contract: version, scenario listing, and phase-gated commands."""
+"""CLI entry-point contract: version, scenarios, serve/analyze/bench commands."""
 
 from __future__ import annotations
 
-import pytest
 from typer.testing import CliRunner
 
 from doflow import __version__
@@ -25,15 +24,19 @@ def test_scenarios_command_lists_all_real_scenarios() -> None:
         assert key in result.stdout
 
 
-@pytest.mark.parametrize(
-    "argv",
-    [
-        ["serve"],
-        ["analyze", "data.csv", "--treatment", "t", "--outcome", "y"],
-        ["bench"],
-    ],
-)
-def test_unimplemented_commands_exit_non_zero(argv: list[str]) -> None:
-    result = runner.invoke(app, argv)
+def test_serve_help_exposes_doflow_port_default() -> None:
+    result = runner.invoke(app, ["serve", "--help"])
+    assert result.exit_code == 0
+    assert "8001" in result.stdout
+
+
+def test_analyze_rejects_missing_csv_without_starting_server() -> None:
+    result = runner.invoke(app, ["analyze", "missing.csv", "--treatment", "t", "--outcome", "y"])
     assert result.exit_code == 2
-    assert "Phase" in result.stdout
+    assert "文件不存在" in result.output
+
+
+def test_bench_remains_an_explicit_phase5_entry() -> None:
+    result = runner.invoke(app, ["bench"])
+    assert result.exit_code == 2
+    assert "Phase 5" in result.stdout

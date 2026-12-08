@@ -27,6 +27,8 @@ dependencies = [
     "httpx>=0.27",
     "lightgbm>=4.5",
     "networkx>=3.3",
+    "python-multipart>=0.0.9",
+    "uvicorn>=0.32",
     "numpy>=1.26",
     "pandas>=2.2",
     "pydantic>=2.9",
@@ -102,6 +104,7 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 minversion = "8.0"
 testpaths = ["tests"]
+pythonpath = ["."]
 addopts = "-ra --strict-markers --strict-config"
 markers = [
     "slow: 长耗时数学验收（大样本收敛检验）",
