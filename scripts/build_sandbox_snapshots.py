@@ -35,6 +35,7 @@ from doflow.refutation.sensitivity import (
     fit_linear_adjustment,
     robustness_values,
     sensitivity_grid,
+    sensitivity_surface,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -150,6 +151,9 @@ def _analyse(
     rv = robustness_values(fit, q=1.0, alpha=1.0)
     rv_alpha = robustness_values(fit, q=1.0, alpha=0.05)
     contour = sensitivity_grid(fit, r2_dz_values=tuple(np.linspace(0.0, 0.95, 16)), alpha=0.05)
+    r2_dz_values = tuple(np.linspace(0.0, 0.95, 11))
+    r2_yz_values = tuple(np.linspace(0.0, 1.0, 11))
+    surface = sensitivity_surface(fit, r2_dz_values=r2_dz_values, r2_yz_values=r2_yz_values)
     score = build_scorecard(gates, rv_alpha, identifiable=identification.identifiable)
 
     analysis: dict[str, Any] = {
@@ -188,6 +192,14 @@ def _analyse(
                 }
                 for point in contour
             ],
+            "surface": {
+                "r2_dz": [_round(value) for value in r2_dz_values],
+                "r2_yz": [_round(value) for value in r2_yz_values],
+                "adjusted_estimate": [
+                    [_round(point.adjusted_estimate) for point in row] for row in surface
+                ],
+                "adjusted_t": [[_round(point.adjusted_t) for point in row] for row in surface],
+            },
         },
         "scorecard": {"rating": score.rating, "reasons": list(score.reasons)},
     }
@@ -313,6 +325,12 @@ def _policy_extras(seed: int) -> dict[str, Any]:
         n_pre=24,
     )
     post_points = [point for point in event.points if point.relative_period >= 0]
+    pivot = aux.frame.pivot_table(index="unit", columns="period", values="outcome")
+    post_periods = list(pivot.columns[24:])
+    actual = pivot.loc[0, post_periods]
+    fitted = sum(
+        weight * pivot.loc[int(unit), post_periods] for unit, weight in synthetic.weights.items()
+    )
     return {
         "n_units": int(did.frame["region_code"].nunique()),
         "n_donors": int(aux.frame["unit"].nunique() - 1),
@@ -324,6 +342,20 @@ def _policy_extras(seed: int) -> dict[str, Any]:
         "synthetic_pre_rmspe": _round(synthetic.pre_rmspe),
         "placebo_p": _round(synthetic.placebo_p),
         "placebo_ratios": [_round(value) for value in synthetic.placebo_ratios],
+        "event_study": [
+            {
+                "relative_period": point.relative_period,
+                "effect": _round(point.effect),
+                "ci_low": _round(point.ci_low),
+                "ci_high": _round(point.ci_high),
+            }
+            for point in event.points
+        ],
+        "sc_trajectories": {
+            "periods": [int(period) for period in post_periods],
+            "treated": [_round(float(value)) for value in actual.to_numpy()],
+            "synthetic": [_round(float(value)) for value in np.asarray(fitted)],
+        },
         "primary_estimate": {
             "label": "面板政策效应（主展示口径）",
             "method": "did_event_study",

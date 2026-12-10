@@ -1,123 +1,335 @@
-type Milestone = {
-  readonly label: string
-  readonly detail: string
-  readonly phase: string
-  readonly ready: boolean
+import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+
+import CausalCanvas from './components/CausalCanvas'
+import RefutationPanel from './components/RefutationPanel'
+import WhatIfPanel from './components/WhatIfPanel'
+import { MANIFEST, SCENARIOS, SNAPSHOTS } from './data'
+import { buildHtml, buildMarkdown, downloadText } from './lib/report'
+import type { ScenarioKey, Snapshot } from './types'
+
+type Mode = 'static' | 'backend'
+
+interface UploadInfo {
+  datasetId: string
+  columns: string[]
+  filename: string
+  rows: number
 }
 
-const MILESTONES: readonly Milestone[] = [
-  {
-    label: '合成真值引擎基座',
-    detail: '线性混淆 / 非线性异质 CATE / 隐性混淆 / 面板 DiD / 合成控制，全部携带解析真值',
-    phase: 'Phase 0',
-    ready: true,
-  },
-  {
-    label: '混合因果发现',
-    detail: 'PC / GES / DirectLiNGAM / NOTEARS 与可审计 LLM 先验融合',
-    phase: 'Phase 1',
-    ready: false,
-  },
-  {
-    label: '识别 · 估计 · 反驳门禁',
-    detail: 'DoWhy 识别、EconML 异质效应、四项反驳与 Cinelli-Hazlett 敏感性',
-    phase: 'Phase 2',
-    ready: false,
-  },
-  {
-    label: 'API 与 CLI',
-    detail: 'doflow serve / analyze / bench 与离线沙箱快照生成',
-    phase: 'Phase 3',
-    ready: false,
-  },
-  {
-    label: '交互因果画布',
-    detail: 'XYFlow 图编辑、What-If 滑块联动、红绿灯决策简报',
-    phase: 'Phase 4',
-    ready: false,
-  },
-]
+const API = '/api'
 
-const PORTS: readonly { readonly name: string; readonly value: string }[] = [
-  { name: '后端 API', value: '127.0.0.1:8001' },
-  { name: '前端 Vite', value: '127.0.0.1:5174' },
-  { name: '静态沙盒', value: 'doflow-sandbox.pages.dev' },
-]
+function fromAnalysis(body: Record<string, unknown>, title: string): Snapshot {
+  return {
+    scenario: 'pricing',
+    title,
+    decision: '基于上传 CSV 的真实估计结果',
+    seed: 0,
+    engine_version: 'live',
+    rows: Number(body.rows ?? 0),
+    data_fingerprint: 'live-backend-analysis',
+    graph: body.graph as Snapshot['graph'],
+    identification: body.identification as Snapshot['identification'],
+    estimate: body.estimate as Snapshot['estimate'],
+    whatif: (body.whatif ?? []) as Snapshot['whatif'],
+    refutations: body.refutations as Snapshot['refutations'],
+    sensitivity: body.sensitivity as Snapshot['sensitivity'],
+    scorecard: body.scorecard as Snapshot['scorecard'],
+    extras: {},
+  }
+}
 
 export default function App() {
-  const demoMode = import.meta.env.VITE_DEMO_MODE
-  const mode = demoMode === 'static' ? '静态沙盒（无后端）' : '本地全栈（后端 8001）'
-  const readyCount = MILESTONES.filter((milestone) => milestone.ready).length
+  const initialMode: Mode = import.meta.env.VITE_DEMO_MODE === 'static' ? 'static' : 'backend'
+  const [mode, setMode] = useState<Mode>(initialMode)
+  const [scenario, setScenario] = useState<ScenarioKey>('pricing')
+  const [snapshot, setSnapshot] = useState<Snapshot>(SNAPSHOTS.pricing)
+  const [warning, setWarning] = useState<string | null>(null)
+  const [showProvenance, setShowProvenance] = useState(false)
+  const [upload, setUpload] = useState<UploadInfo | null>(null)
+  const [treatment, setTreatment] = useState('')
+  const [outcome, setOutcome] = useState('')
+  const [analysisId, setAnalysisId] = useState<string | null>(null)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (mode === 'static') setSnapshot(SNAPSHOTS[scenario])
+  }, [mode, scenario])
+
+  useEffect(() => {
+    if (warning === null) return
+    const timer = window.setTimeout(() => setWarning(null), 5000)
+    return () => window.clearTimeout(timer)
+  }, [warning])
+
+  const provenance = useMemo(
+    () => (mode === 'static' ? MANIFEST.scenarios[scenario] : undefined),
+    [mode, scenario],
+  )
+
+  const switchMode = (next: Mode) => {
+    setMode(next)
+    setError(null)
+    setAnalysisId(null)
+    setSnapshot(SNAPSHOTS[scenario])
+  }
+
+  const onUpload = async (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0]
+    if (file === undefined) return
+    setBusy('上传 CSV 并读取字段…')
+    setError(null)
+    try {
+      const form = new FormData()
+      form.append('file', file)
+      const response = await fetch(`${API}/datasets/upload`, { method: 'POST', body: form })
+      if (!response.ok) throw new Error(`上传失败（HTTP ${response.status}）`)
+      const body = (await response.json()) as {
+        dataset_id: string
+        columns: string[]
+        rows: number
+      }
+      setUpload({ datasetId: body.dataset_id, columns: body.columns, filename: file.name, rows: body.rows })
+      setTreatment(body.columns[0] ?? '')
+      setOutcome(body.columns[1] ?? '')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '上传失败')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const runAnalysis = async () => {
+    if (upload === null) {
+      setError('请先上传 CSV 文件')
+      return
+    }
+    setBusy('真实估计中：发现 → 识别 → EconML → 反驳门禁（约 8–20 秒）…')
+    setError(null)
+    try {
+      const response = await fetch(`${API}/analyze`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          dataset_id: upload.datasetId,
+          treatment,
+          outcome,
+          covariates: upload.columns.filter((name) => name !== treatment && name !== outcome),
+          effect_modifiers: upload.columns.filter((name) => name !== treatment && name !== outcome),
+          doses: [0.5, 1.0, 1.5],
+          subsets: 2,
+        }),
+      })
+      if (!response.ok) throw new Error(`估计失败（HTTP ${response.status}）`)
+      const body = (await response.json()) as Record<string, unknown>
+      setAnalysisId(String(body.analysis_id))
+      setSnapshot(fromAnalysis(body, `本地 CSV · ${upload.filename}`))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '估计失败')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const onGraphChange = async (edges: { source: string; target: string }[]) => {
+    if (mode !== 'backend' || analysisId === null || upload === null) return
+    setBusy('边已更新，后端正在防环校验并重算识别…')
+    try {
+      const response = await fetch(`${API}/graph/edit`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ dataset_id: upload.datasetId, analysis_id: analysisId, edges }),
+      })
+      if (!response.ok) {
+        setWarning('后端拒绝了这次边编辑：该操作会形成环路。')
+        return
+      }
+      const body = (await response.json()) as Record<string, unknown>
+      setSnapshot((current) => ({
+        ...current,
+        graph: body.graph as Snapshot['graph'],
+        identification: body.identification as Snapshot['identification'],
+        scorecard: body.scorecard as Snapshot['scorecard'],
+      }))
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '边编辑失败')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const onExport = async (format: 'md' | 'html') => {
+    const suffix = format === 'md' ? 'md' : 'html'
+    const filename = `doflow-${snapshot.scenario}-brief.${suffix}`
+    if (mode === 'static') {
+      const content = format === 'md' ? buildMarkdown(snapshot) : buildHtml(snapshot)
+      downloadText(filename, content, format === 'md' ? 'text/markdown' : 'text/html')
+      return
+    }
+    if (analysisId === null) {
+      setError('请先运行一次真实分析再导出简报')
+      return
+    }
+    try {
+      const response = await fetch(`${API}/report`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ analysis_id: analysisId, format }),
+      })
+      if (!response.ok) throw new Error(`导出失败（HTTP ${response.status}）`)
+      const body = (await response.json()) as { content: string }
+      downloadText(filename, body.content, format === 'md' ? 'text/markdown' : 'text/html')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : '导出失败')
+    }
+  }
 
   return (
-    <main className="min-h-full px-6 py-10 md:px-12">
-      <div className="mx-auto w-full max-w-5xl">
-        <header className="flex flex-col gap-3 border-b border-line pb-8">
-          <div className="flex items-center gap-3">
-            <span className="rounded-md bg-ink px-2 py-1 text-xs font-semibold tracking-widest text-white">
-              DOFLOW
-            </span>
-            <span className="text-xs text-muted">v0.1.0 · Phase 0 工程壳</span>
-          </div>
-          <h1 className="text-3xl font-semibold tracking-tight">
-            开源本地 AI 因果推演与 What-If 决策沙盒
-          </h1>
-          <p className="max-w-3xl text-sm leading-6 text-muted">
-            当前仓库处于 <span className="font-medium text-ink">Phase 0</span>：后端真值基座已通过数学门禁，
-            交互界面将在 Phase 4 交付。本页仅暴露真实工程状态，
-            <span className="font-medium text-ink">不包含任何演示数据、模拟曲线或占位指标</span>。
-          </p>
-        </header>
+    <div className="app-shell">
+      <header className="topbar">
+        <div className="brand">
+          <span className="brand-mark">DOFLOW</span>
+          <span className="brand-sub">因果推演工作台 · Phase 4</span>
+        </div>
+        <div className="mode-switch" role="group" aria-label="数据源模式">
+          <button
+            type="button"
+            data-testid="mode-static"
+            className={mode === 'static' ? 'active' : ''}
+            onClick={() => switchMode('static')}
+          >
+            静态沙盒
+          </button>
+          <button
+            type="button"
+            data-testid="mode-backend"
+            className={mode === 'backend' ? 'active' : ''}
+            onClick={() => switchMode('backend')}
+          >
+            本地后端
+          </button>
+        </div>
+        {mode === 'static' && (
+          <button
+            type="button"
+            className="provenance-chip"
+            data-testid="provenance-chip"
+            onClick={() => setShowProvenance(true)}
+          >
+            Real Engine Snapshot · SHA-256 · Reproduce via CLI
+          </button>
+        )}
+      </header>
 
-        <section className="mt-8 grid gap-3 sm:grid-cols-3">
-          {PORTS.map((port) => (
-            <div key={port.name} className="rounded-lg border border-line bg-surface px-4 py-3">
-              <p className="text-xs text-muted">{port.name}</p>
-              <p className="mt-1 font-mono text-sm text-ink">{port.value}</p>
-            </div>
-          ))}
-        </section>
-
-        <section className="mt-8">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold tracking-wide text-ink">交付路线</h2>
-            <span className="text-xs text-muted">
-              {readyCount}/{MILESTONES.length} 已交付
-            </span>
-          </div>
-          <ul className="mt-3 divide-y divide-line overflow-hidden rounded-lg border border-line bg-surface">
-            {MILESTONES.map((milestone) => (
-              <li key={milestone.phase} className="flex gap-4 px-4 py-3">
-                <span
-                  className={`mt-0.5 h-2 w-2 shrink-0 rounded-full ${
-                    milestone.ready ? 'bg-pass' : 'bg-pending/60'
-                  }`}
-                  aria-hidden="true"
-                />
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-sm font-medium text-ink">{milestone.label}</span>
-                    <span className="font-mono text-[11px] text-muted">{milestone.phase}</span>
-                    <span
-                      className={`text-[11px] ${milestone.ready ? 'text-pass' : 'text-pending'}`}
-                    >
-                      {milestone.ready ? '已交付' : '待交付'}
-                    </span>
-                  </div>
-                  <p className="mt-1 text-xs leading-5 text-muted">{milestone.detail}</p>
-                </div>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <section className="mt-6 rounded-lg border border-line bg-surface px-4 py-3">
-          <p className="text-xs text-muted">
-            数据源模式：<span className="font-medium text-ink">{mode}</span>
-            {'  '}· 设置序列化通道后，前端只转发后端真实计算结果
-          </p>
-        </section>
+      <div className="scenario-tabs" role="tablist" aria-label="商业场景">
+        {SCENARIOS.map((key) => (
+          <button
+            key={key}
+            role="tab"
+            type="button"
+            data-testid={`scenario-${key}`}
+            aria-selected={scenario === key}
+            className={scenario === key ? 'active' : ''}
+            onClick={() => setScenario(key)}
+          >
+            {SNAPSHOTS[key].title}
+          </button>
+        ))}
       </div>
-    </main>
+
+      {mode === 'backend' && (
+        <section className="upload-bar" aria-label="自定义数据">
+          <input
+            type="file"
+            accept=".csv,text/csv"
+            data-testid="csv-upload"
+            onChange={(event) => { void onUpload(event) }}
+          />
+          {upload !== null && (
+            <>
+              <label>
+                干预列
+                <select value={treatment} onChange={(event) => setTreatment(event.target.value)}>
+                  {upload.columns.map((column) => (
+                    <option key={column} value={column}>{column}</option>
+                  ))}
+                </select>
+              </label>
+              <label>
+                结果列
+                <select value={outcome} onChange={(event) => setOutcome(event.target.value)}>
+                  {upload.columns.map((column) => (
+                    <option key={column} value={column}>{column}</option>
+                  ))}
+                </select>
+              </label>
+              <button type="button" className="button" data-testid="run-analysis" onClick={() => { void runAnalysis() }}>
+                运行真实分析
+              </button>
+            </>
+          )}
+        </section>
+      )}
+
+      {busy !== null && (
+        <div className="progress" role="status" data-testid="progress">
+          <span className="spinner" aria-hidden="true" />
+          {busy}
+        </div>
+      )}
+      {error !== null && (
+        <div className="error-boundary" role="alert" data-testid="error-boundary">
+          {error}
+          <button type="button" onClick={() => setError(null)}>关闭</button>
+        </div>
+      )}
+      {warning !== null && (
+        <div className="cycle-toast" role="alert" data-testid="cycle-toast">
+          {warning}
+        </div>
+      )}
+
+      <main className="workspace">
+        <section className="canvas-column">
+          <div className="scenario-head">
+            <h1>{snapshot.title}</h1>
+            <p>{snapshot.decision}</p>
+          </div>
+          <CausalCanvas snapshot={snapshot} onWarning={(message) => setWarning(message)} onGraphChange={(edges) => { void onGraphChange(edges) }} />
+        </section>
+        <div className="insight-column">
+          <WhatIfPanel snapshot={snapshot} />
+          <RefutationPanel snapshot={snapshot} onExport={(format) => { void onExport(format) }} />
+        </div>
+      </main>
+
+      <footer className="statusbar">
+        <span>{mode === 'static' ? '静态沙盒 · 零后端' : '本地后端 · FastAPI :8001'}</span>
+        <span>引擎 v{snapshot.engine_version} · 指纹 {snapshot.data_fingerprint.slice(0, 16)}…</span>
+        <span>{snapshot.rows.toLocaleString()} 行真实数据</span>
+      </footer>
+
+      {showProvenance && provenance !== undefined && (
+        <div className="modal-backdrop" role="presentation" onClick={() => setShowProvenance(false)}>
+          <div
+            className="modal"
+            role="dialog"
+            aria-modal="true"
+            data-testid="provenance-dialog"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <h2>数据可信度溯源</h2>
+            <dl>
+              <dt>快照 SHA-256</dt><dd className="mono">{provenance.snapshot_sha256}</dd>
+              <dt>数据指纹</dt><dd className="mono">{provenance.data_fingerprint}</dd>
+              <dt>引擎版本</dt><dd>{provenance.engine_version}</dd>
+              <dt>运行耗时</dt><dd>{provenance.runtime_seconds} 秒</dd>
+              <dt>一键复现</dt><dd className="mono">{MANIFEST.reproduce}</dd>
+            </dl>
+            <button type="button" className="button" onClick={() => setShowProvenance(false)}>关闭</button>
+          </div>
+        </div>
+      )}
+    </div>
   )
 }

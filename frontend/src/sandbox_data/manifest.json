@@ -1,6 +1,6 @@
 {
   "engine_version": "0.1.0",
-  "generated_at_utc": "2026-12-10T02:28:21.219577+00:00",
+  "generated_at_utc": "2026-12-10T02:32:03.655281+00:00",
   "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
   "scenarios": {
     "coupon": {
@@ -8,40 +8,40 @@
       "engine_version": "0.1.0",
       "file": "coupon.json",
       "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
-      "runtime_seconds": 7.338,
-      "snapshot_sha256": "080574364187b67d8a42b8f6f28c26eb13cd67f1e6fc478cebffecd592e74859"
+      "runtime_seconds": 6.739,
+      "snapshot_sha256": "158061e7218b3a9b0a830a9fe7c1ae738d051a048438f2558beb2002ce3bf194"
     },
     "marketing": {
       "data_fingerprint": "b4c52ab1caad884a6486325ec9fd765bcddd1489a15c6aca2849fcf7c74138bc",
       "engine_version": "0.1.0",
       "file": "marketing.json",
       "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
-      "runtime_seconds": 0.171,
-      "snapshot_sha256": "7bc0fc0b46ac806c37ae28c5facf990b66d7482b25c8e459a02814846b8bd5b1"
+      "runtime_seconds": 0.121,
+      "snapshot_sha256": "5d014fa0af336f7a0921a52ef18f69b25f03733643052e0b2a856e20a6a7b95c"
     },
     "policy": {
       "data_fingerprint": "9a87601e1b7433c0b01ba09e775cd9e14f5b85b0ff9c056760b7ebb41d575638",
       "engine_version": "0.1.0",
       "file": "policy.json",
       "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
-      "runtime_seconds": 0.366,
-      "snapshot_sha256": "bdb61adcd21fd026ed068244ba3e6394183e9ef35fb3ce39ac614a67b47e054e"
+      "runtime_seconds": 0.356,
+      "snapshot_sha256": "68a1aaf51823f951a25bffb2201c674063ea15d2bf9b0121d5232a5382d31068"
     },
     "pricing": {
       "data_fingerprint": "8e54eef437c590fb987f4641e2ae086300e1d1306ac6ebcd1227e1b1651e3bc6",
       "engine_version": "0.1.0",
       "file": "pricing.json",
       "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
-      "runtime_seconds": 0.227,
-      "snapshot_sha256": "74f4ae68c474788da53f3bcc34ace757f46845a42940c857f5ea2625eca9a475"
+      "runtime_seconds": 0.206,
+      "snapshot_sha256": "a55bf734d36c1e6832f9086f410276fa2328ff01c92632e84cf72d5479e30c39"
     },
     "retention": {
       "data_fingerprint": "aa067039e7a03a799efc126eb5c58abebfc873e6f7341119a1134a238e04cadb",
       "engine_version": "0.1.0",
       "file": "retention.json",
       "reproduce": "uv run python scripts/build_sandbox_snapshots.py",
-      "runtime_seconds": 15.765,
-      "snapshot_sha256": "28c66fc88c00ec8c7112f617cfd6ac1d81b1275dc2f2702fbe93845cf5e2cc8c"
+      "runtime_seconds": 13.645,
+      "snapshot_sha256": "e67f60af24a577eef933d787f0f47e039475858ed8ac23b73b35b1d520a02fe1"
     }
   }
 }

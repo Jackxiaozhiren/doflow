@@ -2,9 +2,9 @@
 
 开源本地 AI 因果推演与 What-If 商业决策沙盒。所有计算在本机执行，零付费云资源依赖。
 
-> 当前处于 **Phase 3**：工程脚手架、真值 DGP、混合因果发现、识别/估计/反驳引擎、
-> 五场景离线快照、FastAPI 服务与 CLI 业务闭环已完成并通过门禁；
-> React 因果画布与实时 What-If 滑块工作台（Phase 4）尚未交付。
+> 当前处于 **Phase 4**：工程脚手架、真值 DGP、混合因果发现、识别/估计/反驳引擎、
+> 五场景离线快照、FastAPI 服务、CLI 业务闭环与 React 因果画布 / What-If 工作台
+> 已完成并通过门禁；Phase 5（学术基准与开源发布打磨）尚未交付。
 > 本 README 只描述已真实存在的能力。
 
 ## 设计原则
@@ -49,7 +49,7 @@ npm run build
 | `DOFLOW_OLLAMA_HOST` | 默认 `http://localhost:11434` |
 | `VITE_DEMO_MODE` | 设为 `static` 时前端读取预计算快照 |
 
-## 质量门禁（本机实测，2026-12-08，含 Phase 3）
+## 质量门禁（本机实测，2026-12-10，含 Phase 4）
 
 | 门禁 | 命令 | 结果 |
 | --- | --- | --- |
@@ -57,10 +57,11 @@ npm run build
 | Lint | `ruff check .` | All checks passed |
 | 格式 | `ruff format --check .` | 全部文件已格式化 |
 | 类型 | `mypy --strict src` | Success: no issues found in 24 source files；`src/` 下 `# type: ignore` **0 命中** |
-| 真值数学 | `uv run pytest --cov=doflow --cov-report=term-missing` | 111 passed，语句/分支覆盖率 **91%** |
-| 前端类型 | `npm run typecheck`（strict + noUncheckedIndexedAccess） | 通过 |
+| 真值数学 | `uv run pytest --cov=doflow --cov-report=term-missing` | 113 passed，语句/分支覆盖率 **91%** |
+| 前端类型 | `npx tsc --noEmit`（strict + noUncheckedIndexedAccess） | 通过 |
 | 前端 Lint | `npm run lint`（eslint + typescript-eslint type-checked） | 通过 |
-| 前端构建 | `npm run build` | 222.86 kB JS（gzip 70.37 kB）/ 11.03 kB CSS |
+| 前端构建 | `npm run build` / `npm run build:static` | 1,647.88 kB JS（gzip 547.92 kB）/ 28.81 kB CSS |
+| 前端单测 / E2E | `npm test` / `npm run test:e2e` | 3 passed / 5 passed，0 console.error 与 0 pageerror |
 | 开发服务器 | `npm run dev` → `http://localhost:5174` | HTTP 200，端口独享（`strictPort`） |
 
 已实测的运行环境：Python 3.11.15 · NumPy 2.4.6 · pandas 3.1.2 · SciPy 1.15.3 ·
@@ -139,6 +140,25 @@ CPDAG 未定向边保留在 `DiscoveryResult.undirected_edges` 与 `HybridGraph.
 | 优惠券 Uplift | ATE `+8.5305` | GREEN | 高响应 `+15.88` / 负效应分群 `−2.56` |
 | SaaS 留存 | ATE `+0.1036` | YELLOW | 含全部 4 门禁与敏感性等高线 |
 | 区域政策 | ATE `+1.8565` | GREEN | 1 处理 + 24 对照，DiD ATT `4.1289`，合成控制 p=`0.0400` |
+
+## Phase 4 交互工作台
+
+`CausalCanvas.tsx` 基于 `@xyflow/react`：四种边状态（实线 statistical、虚线 llm_prior 悬浮显示
+rationale、加粗 LOCK 的 user_locked、无箭头点线的 undirected），支持拖拽、点击边锁定 /
+反转 / 删除、无箭头边快速定向、新增连线与「Unobserved Confounder」节点；前端 Kahn
+防环即时拦截，本地后端模式同步走 `/api/graph/edit` 重算。
+
+`WhatIfPanel.tsx` 按场景形态自适应：连续干预页提供滑块、KPI 与 ECharts 剂量-响应 + 置信带
+（定价标注内部最优价 1.636，营销呈现边际递减）；离散 Uplift 页展示 ATE 与分群 CATE，并
+支持定向阈值模拟净收益；政策页展示 DiD 事件研究、平行趋势与合成控制轨迹，主展示口径为
+面板 DiD ATT / 合成控制效应，横截面 ATE 仅为链路参考（`policy.primary_estimate` 快照字段
+已显式声明口径差异）。
+
+`RefutationPanel.tsx` 展示 GREEN/YELLOW/RED 徽章、三项反驳状态卡片与 Cinelli-Hazlett
+真实 OVB 二维网格热力图 / RV 阈值；Markdown 与单文件离线 HTML 简报在静态沙盒与后端模式
+均可下载。`VITE_DEMO_MODE=static` 零后端运行，SHA-256 溯源弹窗显示数据指纹与复现命令；
+后端模式支持 CSV 上传、非阻塞进度提示与错误边界。FastAPI 已为 Vite `5174` 配置 CORS，
+并在 `frontend/dist` 存在时由 `doflow serve`（8001）直接托管单页应用。
 
 ## 合成真值 DGP（Phase 0 交付物）
 

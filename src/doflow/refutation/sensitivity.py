@@ -151,6 +151,16 @@ def sensitivity_point(
         root = (-quadratic_b - np.sqrt(discriminant)) / (2.0 * quadratic_a)
         r2_yz = float(np.clip(root**2, 0.0, 1.0))
 
+    return _point_at(fit, r2_dz, r2_yz, residual_factor)
+
+
+def _point_at(
+    fit: LinearAdjustmentFit,
+    r2_dz: float,
+    r2_yz: float,
+    residual_factor: float,
+) -> SensitivityPoint:
+    """Adjusted estimate / SE at an arbitrary (R2_dz, R2_yz) coordinate."""
     bias = np.sign(fit.coef) * fit.se * np.sqrt(fit.dof) * np.sqrt(r2_yz * r2_dz / (1.0 - r2_dz))
     adjusted = fit.coef - bias
     adjusted_se = max(
@@ -159,7 +169,7 @@ def sensitivity_point(
     )
     return SensitivityPoint(
         float(r2_dz),
-        r2_yz,
+        float(r2_yz),
         float(adjusted),
         float(adjusted_se),
         float(adjusted / adjusted_se),
@@ -174,3 +184,17 @@ def sensitivity_grid(
 ) -> tuple[SensitivityPoint, ...]:
     """Real two-dimensional contour grid over latent confounding strength."""
     return tuple(sensitivity_point(fit, value, alpha=alpha) for value in r2_dz_values)
+
+
+def sensitivity_surface(
+    fit: LinearAdjustmentFit,
+    *,
+    r2_dz_values: tuple[float, ...],
+    r2_yz_values: tuple[float, ...],
+) -> tuple[tuple[SensitivityPoint, ...], ...]:
+    """Full OVB surface: real adjusted estimates at every grid coordinate."""
+    factor = float(np.sqrt(fit.dof / (fit.dof - 1)))
+    return tuple(
+        tuple(_point_at(fit, r2_dz, r2_yz, factor) for r2_yz in r2_yz_values)
+        for r2_dz in r2_dz_values
+    )

@@ -31,6 +31,8 @@ from doflow.refutation.sensitivity import (
     RobustnessValues,
     fit_linear_adjustment,
     robustness_values,
+    sensitivity_grid,
+    sensitivity_surface,
 )
 
 
@@ -132,6 +134,10 @@ def run_analysis(
     )
     rv = robustness_values(fit, q=1.0, alpha=1.0)
     rv_alpha = robustness_values(fit, q=1.0, alpha=0.05)
+    r2_dz_values = tuple(np.linspace(0.0, 0.95, 11))
+    r2_yz_values = tuple(np.linspace(0.0, 1.0, 11))
+    contour = sensitivity_grid(fit, r2_dz_values=tuple(np.linspace(0.0, 0.95, 16)))
+    surface = sensitivity_surface(fit, r2_dz_values=r2_dz_values, r2_yz_values=r2_yz_values)
     scorecard = build_scorecard(gates, rv_alpha, identifiable=identification.identifiable)
 
     grid = dose_response_grid(estimate, baseline_dose=baseline_dose, doses=doses, alpha=alpha)
@@ -196,6 +202,18 @@ def run_analysis(
             "rv_q": _as_float(rv.rv_q),
             "rv_q_alpha": _as_float(rv_alpha.rv_q_alpha),
             "partial_r2_treatment": _as_float(fit.partial_r2_treatment),
+            "contour": [
+                {
+                    "r2_dz": _as_float(point.r2_dz),
+                    "r2_yz": _as_float(point.r2_yz),
+                }
+                for point in contour
+            ],
+            "surface": {
+                "r2_dz": [_as_float(value) for value in r2_dz_values],
+                "r2_yz": [_as_float(value) for value in r2_yz_values],
+                "adjusted_t": [[_as_float(point.adjusted_t) for point in row] for row in surface],
+            },
         },
         "scorecard": {"rating": scorecard.rating, "reasons": list(scorecard.reasons)},
     }
