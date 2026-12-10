@@ -312,15 +312,34 @@ def _policy_extras(seed: int) -> dict[str, Any]:
         treated_unit=0,
         n_pre=24,
     )
+    post_points = [point for point in event.points if point.relative_period >= 0]
     return {
         "n_units": int(did.frame["region_code"].nunique()),
         "n_donors": int(aux.frame["unit"].nunique() - 1),
         "did_att": _round(event.att),
+        "did_ci_low": _round(float(np.mean([point.ci_low for point in post_points]))),
+        "did_ci_high": _round(float(np.mean([point.ci_high for point in post_points]))),
         "did_pre_trend_p": _round(event.pre_trend_p),
         "synthetic_effect": _round(synthetic.effect),
         "synthetic_pre_rmspe": _round(synthetic.pre_rmspe),
         "placebo_p": _round(synthetic.placebo_p),
         "placebo_ratios": [_round(value) for value in synthetic.placebo_ratios],
+        "primary_estimate": {
+            "label": "面板政策效应（主展示口径）",
+            "method": "did_event_study",
+            "value": _round(event.att),
+            "ci_low": _round(float(np.mean([point.ci_low for point in post_points]))),
+            "ci_high": _round(float(np.mean([point.ci_high for point in post_points]))),
+            "time_window": "政策前 12 个月（含基准期 -1）+ 政策后 5 个月的事件研究",
+            "unit": "GMV 指数点",
+            "secondary_method": "synthetic_control（24 个对照区域凸权重 + 空间安慰剂）",
+            "secondary_value": _round(synthetic.effect),
+            "note": (
+                "横截面 ATE 由 policy_active → gmv_index 的 DML 估计得到，"
+                "使用当期横截面协变量与不同时间窗口，口径不同于面板 DiD ATT / 合成控制；"
+                "前端默认展示面板主估计量，横截面 ATE 只作算法链路参考。"
+            ),
+        },
     }
 
 
@@ -396,6 +415,8 @@ def build_snapshot(key: str, seed: int = 7) -> tuple[dict[str, Any], str]:
         **analysis,
         "extras": extras,
     }
+    if key == "policy":
+        snapshot["primary_estimate"] = extras["primary_estimate"]
     return snapshot, fingerprint
 
 

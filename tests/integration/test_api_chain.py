@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
@@ -120,3 +121,24 @@ def test_api_rejects_unknown_ids_and_bad_format(client: TestClient) -> None:
     assert client.post("/api/report", json={"analysis_id": "ghost"}).status_code == 404
     unknown = client.post("/api/scenarios/load", json={"key": "missing"})
     assert unknown.status_code == 404
+
+
+def test_cors_allows_local_vite_origin(client: TestClient) -> None:
+    response = client.options(
+        "/api/datasets/upload",
+        headers={
+            "Origin": "http://localhost:5174",
+            "Access-Control-Request-Method": "POST",
+        },
+    )
+    assert response.status_code == 200
+    assert response.headers["access-control-allow-origin"] == "http://localhost:5174"
+
+
+def test_built_spa_is_served_when_available(client: TestClient) -> None:
+    dist = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+    if not (dist / "index.html").exists():
+        return
+    response = client.get("/")
+    assert response.status_code == 200
+    assert '<div id="root"' in response.text

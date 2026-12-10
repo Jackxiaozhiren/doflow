@@ -11,6 +11,8 @@
   },
   "extras": {
     "did_att": 4.128851,
+    "did_ci_high": 4.333116,
+    "did_ci_low": 3.924587,
     "did_pre_trend_p": 0.968273,
     "n_donors": 24,
     "n_units": 180,
@@ -41,6 +43,18 @@
       0.712801,
       1.349502
     ],
+    "primary_estimate": {
+      "ci_high": 4.333116,
+      "ci_low": 3.924587,
+      "label": "面板政策效应（主展示口径）",
+      "method": "did_event_study",
+      "note": "横截面 ATE 由 policy_active → gmv_index 的 DML 估计得到，使用当期横截面协变量与不同时间窗口，口径不同于面板 DiD ATT / 合成控制；前端默认展示面板主估计量，横截面 ATE 只作算法链路参考。",
+      "secondary_method": "synthetic_control（24 个对照区域凸权重 + 空间安慰剂）",
+      "secondary_value": 4.186591,
+      "time_window": "政策前 12 个月（含基准期 -1）+ 政策后 5 个月的事件研究",
+      "unit": "GMV 指数点",
+      "value": 4.128851
+    },
     "synthetic_effect": 4.186591,
     "synthetic_pre_rmspe": 0.012794
   },
@@ -52,6 +66,18 @@
   "identification": {
     "adjustment_set": [],
     "identifiable": true
+  },
+  "primary_estimate": {
+    "ci_high": 4.333116,
+    "ci_low": 3.924587,
+    "label": "面板政策效应（主展示口径）",
+    "method": "did_event_study",
+    "note": "横截面 ATE 由 policy_active → gmv_index 的 DML 估计得到，使用当期横截面协变量与不同时间窗口，口径不同于面板 DiD ATT / 合成控制；前端默认展示面板主估计量，横截面 ATE 只作算法链路参考。",
+    "secondary_method": "synthetic_control（24 个对照区域凸权重 + 空间安慰剂）",
+    "secondary_value": 4.186591,
+    "time_window": "政策前 12 个月（含基准期 -1）+ 政策后 5 个月的事件研究",
+    "unit": "GMV 指数点",
+    "value": 4.128851
   },
   "refutations": [
     {

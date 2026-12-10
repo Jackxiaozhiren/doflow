@@ -57,8 +57,16 @@ def test_business_curves_are_genuinely_nonlinear_and_segmented() -> None:
 
 
 def test_policy_snapshot_has_enough_donors_and_significant_placebo() -> None:
-    policy = json.loads((DEFAULT_OUTPUT / "policy.json").read_text(encoding="utf-8"))["extras"]
+    snapshot = json.loads((DEFAULT_OUTPUT / "policy.json").read_text(encoding="utf-8"))
+    policy = snapshot["extras"]
     assert policy["n_donors"] >= 19
     assert policy["n_units"] >= 20
     assert 0 < policy["placebo_p"] <= 0.05
     assert abs(policy["synthetic_effect"] - 4.2) < 0.6
+
+    primary = snapshot["primary_estimate"]
+    assert primary["method"] == "did_event_study"
+    assert primary["value"] == policy["did_att"]
+    assert primary["ci_low"] < primary["value"] < primary["ci_high"]
+    assert "横截面 ATE" in primary["note"]
+    assert primary["secondary_value"] == policy["synthetic_effect"]

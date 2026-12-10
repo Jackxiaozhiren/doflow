@@ -4,11 +4,14 @@ from __future__ import annotations
 
 import io
 import uuid
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
 from fastapi import FastAPI, File, HTTPException, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 
 from doflow import __version__
@@ -80,6 +83,12 @@ class ReportRequest(BaseModel):
 
 def create_app() -> FastAPI:  # noqa: PLR0915 - 路由注册属于声明式代码
     app = FastAPI(title="DoFlow API", version=__version__)
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["http://localhost:5174", "http://127.0.0.1:5174"],
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 
     @app.get("/api/health")
     def health() -> dict[str, str]:
@@ -253,6 +262,20 @@ def create_app() -> FastAPI:  # noqa: PLR0915 - 路由注册属于声明式代�
         if payload.format == "html":
             return {"format": "html", "content": render_html(bundle.brief)}
         raise HTTPException(400, "format must be 'md' or 'html'")
+
+    dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    if dist.is_dir():
+
+        @app.get("/{full_path:path}", include_in_schema=False)
+        def spa(full_path: str) -> FileResponse:
+            """Serve the built SPA so one `doflow serve` command is enough."""
+            if full_path.startswith("api/"):
+                raise HTTPException(404, "unknown API route")
+            root = dist.resolve()
+            candidate = (dist / full_path).resolve()
+            if candidate.is_file() and root in candidate.parents:
+                return FileResponse(candidate)
+            return FileResponse(dist / "index.html")
 
     return app
 

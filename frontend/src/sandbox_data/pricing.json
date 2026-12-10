@@ -249,8 +249,8 @@
   "graph_source": "analytic_dag_fallback",
   "identification": {
     "adjustment_set": [
-      "segment",
-      "log_competitor_price"
+      "log_competitor_price",
+      "segment"
     ],
     "identifiable": true
   },
