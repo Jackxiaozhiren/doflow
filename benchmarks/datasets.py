@@ -20,6 +20,7 @@ from doflow.dgp.synthetic import (
 class BenchmarkDataset:
     name: str
     family: str
+    group: str
     frame: pd.DataFrame
     columns: tuple[str, ...]
     treatment: str
@@ -34,10 +35,6 @@ class BenchmarkDataset:
     @property
     def n_rows(self) -> int:
         return len(self.frame)
-
-    def true_edges_for_prior(self) -> tuple[tuple[str, str], ...]:
-        """Return a stable subset of structural edges usable as domain knowledge."""
-        return self.true_edges
 
 
 def _adjacency(columns: tuple[str, ...], edges: tuple[tuple[str, str], ...]) -> np.ndarray:
@@ -96,6 +93,7 @@ def _linear_sem(
     return BenchmarkDataset(
         name=name,
         family=family,
+        group="Unconfounded Continuous",
         frame=frame,
         columns=columns,
         treatment=treatment,
@@ -114,6 +112,7 @@ def _from_synthetic(
     family: str,
     dataset: SyntheticDataset,
     note: str,
+    group: str = "Unconfounded Continuous",
     *,
     drop_columns: tuple[str, ...] = (),
 ) -> BenchmarkDataset:
@@ -135,6 +134,7 @@ def _from_synthetic(
     return BenchmarkDataset(
         name=name,
         family=family,
+        group=group,
         frame=frame,
         columns=columns,
         treatment=treatment,
@@ -197,6 +197,7 @@ def build_benchmark_datasets(
         "nonlinear_heterogeneity",
         nonlinear_heterogeneous(n=n, seed=seed + 3),
         "Analytic nonlinear CATE; PEHE and Spearman use per-row truth",
+        group="Unconfounded Binary",
     )
     lalonde_like = _from_synthetic(
         "lalonde_like",
@@ -209,6 +210,7 @@ def build_benchmark_datasets(
         "sensitivity",
         hidden_confounding(n=n, seed=seed + 5),
         "Latent confounder U; RV_q1 audits robustness",
+        group="Hidden-Confounded Stress Test",
     )
     pricing = build_scenario("pricing", seed=seed + 6).dataset
     marketing = build_scenario("marketing", seed=seed + 7).dataset

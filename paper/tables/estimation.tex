@@ -1,12 +1,17 @@
 \begin{table}[t]
 \centering
-\caption{Effect estimation on the same suite. Coverage counts 95\% CIs across seeds.}
+\caption{Grouped effect estimation. Rows are never averaged across benchmark groups; the stress-test row reports bias and RV-only alert rate separately.}
 \label{tab:estimation}
-\begin{tabular}{lrrrrrr}
+\begin{tabular}{llrrrrrrrr}
 \toprule
-Estimator & ATE err & Cov95 & PEHE & Spearman & RV$_q$ & sec \\
+Group & Estimator & N$_{\mathrm{datasets}}$ & Bias / ATE err & Cov95 & PEHE & Spearman & RV$_q$ & RV$_{q,\alpha}$ & Alert (RV) \\
 \midrule
-linear_dml & 0.514 & 0.67 & 0.668 & 0.329 & 0.399 & 0.01 \\
+Unconfounded Binary & LinearDML & 1 & 0.235 & 1.00 & 0.547 & 0.988 & 0.322 & 0.241 & 0.00 \\
+\cmidrule{1-10}
+Unconfounded Continuous & LinearDML & 2 & 0.653 & 0.50 & 0.729 & 0.000 & 0.438 & 0.398 & 0.50 \\
+\cmidrule{1-10}
 \bottomrule
 \end{tabular}
 \end{table}
+
+\paragraph{Sensitivity convention.} RV$_q$ is computed from one shared linear adjustment regression per dataset and seed, so LinearDML and CausalForestDML report the same value by construction, not by coincidence.

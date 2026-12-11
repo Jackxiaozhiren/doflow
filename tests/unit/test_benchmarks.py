@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import tempfile
 from pathlib import Path
 
@@ -84,3 +85,34 @@ def test_llm_jsonl_resume_skips_completed_keys() -> None:
             limit=1,
         )
         assert stream.read_text(encoding="utf-8").count('"key"') == 1
+
+
+def test_latex_tables_are_syntax_safe() -> None:
+    paper = Path(__file__).resolve().parents[2] / "paper"
+    main = (paper / "main.tex").read_text(encoding="utf-8")
+    for referenced in re.findall(r"\\input\{([^}]+)\}", main):
+        assert (paper / referenced).is_file(), f"missing LaTeX input: {referenced}"
+
+    files = [paper / "main.tex", *sorted((paper / "tables").glob("*.tex"))]
+    assert len(files) == 5
+    for path in files:
+        raw = path.read_text(encoding="utf-8")
+        text = re.sub(r"\\begin\{equation\}.*?\\end\{equation\}", "", raw, flags=re.S)
+        text = re.sub(r"\\begin\{align\*?\}.*?\\end\{align\*?\}", "", text, flags=re.S)
+        text = re.sub(r"\$[^$]*\$", "", text)
+        for line in text.splitlines():
+            if line.lstrip().startswith("%"):
+                continue
+            cleaned = re.sub(r"(?<!\\)%.*", "", line)
+            cleaned = re.sub(r"\$[^$]*\$", "", cleaned)
+            cleaned = re.sub(r"\\[_%&#$]", "", cleaned)
+            cleaned = re.sub(r"\\[A-Za-z]+", "", cleaned)
+            assert "_" not in cleaned, f"bare underscore in {path}: {line}"
+            assert "#" not in cleaned, f"bare hash in {path}: {line}"
+            assert "%" not in cleaned, f"bare percent in {path}: {line}"
+    for path in files:
+        if path.parent.name != "tables":
+            continue
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if "&" in line:
+                assert line.rstrip().endswith(r"\\"), f"malformed table row in {path}: {line}"

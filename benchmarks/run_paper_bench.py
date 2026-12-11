@@ -25,16 +25,31 @@ from benchmarks.metrics import (
     uplift_spearman,
 )
 from doflow.discovery.hybrid_merger import merge
-from doflow.discovery.llm_prior import DomainPrior, EdgeConstraint, build_prior_prompt
+from doflow.discovery.llm_prior import (
+    DomainPrior,
+    EdgeConstraint,
+    TierConstraint,
+    build_prior_prompt,
+)
 from doflow.discovery.statistical import DiscoveryResult, run_discovery
 from doflow.inference.estimators import EstimatorMethod, estimate_effect
 from doflow.llm.client import SUPPORTED_PROVIDERS, LLMClient, LLMConfig, LLMError
-from doflow.refutation.sensitivity import fit_linear_adjustment, robustness_values
+from doflow.refutation.scorecard import build_scorecard
+from doflow.refutation.sensitivity import (
+    RobustnessValues,
+    fit_linear_adjustment,
+    robustness_values,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_OUT = ROOT / "benchmarks" / "results"
 PAPER_TABLES = ROOT / "paper" / "tables"
-ALGORITHMS = ("pc", "ges", "lingam", "notears", "notears_raw", "hybrid")
+BENCHMARK_GROUPS = (
+    "Unconfounded Binary",
+    "Unconfounded Continuous",
+    "Hidden-Confounded Stress Test",
+)
+ALGORITHMS = ("pc", "ges", "lingam", "notears", "notears_raw", "hybrid_temporal")
 ESTIMATORS = ("linear_dml", "causal_forest", "dr_learner")
 console = Console()
 
@@ -47,6 +62,26 @@ def _fmt(value: float, digits: int = 3) -> str:
     return f"{value:.{digits}f}"
 
 
+def _tex(text: str) -> str:
+    """Escape identifiers that appear verbatim in LaTeX table cells."""
+    return text.replace("_", r"\_")
+
+
+ALGORITHM_LABELS = {
+    "hybrid_temporal": r"Hybrid (Temporal Prior)",
+    "notears_raw": r"NOTEARS raw",
+}
+METHOD_LABELS = {
+    "linear_dml": r"LinearDML",
+    "causal_forest": r"CausalForestDML",
+    "dr_learner": r"DRLearner",
+}
+
+
+def _label(key: str, mapping: dict[str, str]) -> str:
+    return mapping.get(key, _tex(key))
+
+
 def _run_discovery(
     dataset: BenchmarkDataset, algorithm: str, seed: int
 ) -> tuple[DiscoveryResult, float]:
@@ -54,26 +89,41 @@ def _run_discovery(
         result, elapsed = timed(
             lambda: run_discovery(dataset.frame, "notears", random_state=seed, standardize=False)
         )
-    elif algorithm == "hybrid":
+    elif algorithm == "hybrid_temporal":
 
         def build() -> DiscoveryResult:
             statistical = run_discovery(dataset.frame, "pc", random_state=seed)
-            edges = [
-                EdgeConstraint(
-                    source=source,
-                    target=target,
-                    rationale="Domain prior: verified structural relation",
-                )
-                for source, target in list(dataset.true_edges_for_prior())[:3]
-            ]
-            merged = merge(statistical, DomainPrior(required_edges=edges))
+            # Generic direction-only prior: treatment precedes outcome. It uses
+            # only column roles, never the benchmark's true DAG edges.
+            prior = DomainPrior(
+                temporal_tiers=[
+                    TierConstraint(
+                        node=dataset.treatment,
+                        tier=0,
+                        rationale="Generic temporal order: intervention precedes response",
+                    ),
+                    TierConstraint(
+                        node=dataset.outcome,
+                        tier=2,
+                        rationale="Generic temporal order: outcome is measured after treatment",
+                    ),
+                ],
+                forbidden_edges=[
+                    EdgeConstraint(
+                        source=dataset.outcome,
+                        target=dataset.treatment,
+                        rationale="Generic direction: outcome cannot cause its own intervention",
+                    )
+                ],
+            )
+            merged = merge(statistical, prior)
             adjacency = merged.adjacency()
             return DiscoveryResult(
                 statistical.columns,
                 adjacency,
                 np.maximum(adjacency, adjacency.T),
                 "pc",
-                {"hybrid": True},
+                {"hybrid_prior": "temporal_only"},
                 merged.undirected_edges,
             )
 
@@ -83,9 +133,27 @@ def _run_discovery(
     return result, elapsed
 
 
+def _adjustment_rv(dataset: BenchmarkDataset) -> RobustnessValues:
+    """One shared linear-adjustment sensitivity fit per dataset/seed.
+
+    The RV is a property of the adjustment regression, not of the downstream
+    estimator. Reusing one fit makes the shared RV_q across estimators explicit.
+    """
+    covariates = tuple(
+        column for column in dataset.columns if column not in {dataset.treatment, dataset.outcome}
+    )
+    fit_linear = fit_linear_adjustment(
+        dataset.frame,
+        treatment=dataset.treatment,
+        outcome=dataset.outcome,
+        covariates=covariates,
+    )
+    return robustness_values(fit_linear, q=1.0, alpha=0.05)
+
+
 def _run_estimation(
     dataset: BenchmarkDataset, method: EstimatorMethod, seed: int
-) -> tuple[EffectValues, float, float]:
+) -> tuple[EffectValues, float]:
     covariates = tuple(
         column for column in dataset.columns if column not in {dataset.treatment, dataset.outcome}
     )
@@ -103,25 +171,16 @@ def _run_estimation(
         )
 
     estimate, elapsed = timed(fit)
-    fit_linear, rv_elapsed = timed(
-        lambda: fit_linear_adjustment(
-            dataset.frame,
-            treatment=dataset.treatment,
-            outcome=dataset.outcome,
-            covariates=covariates,
-        )
-    )
-    rv = robustness_values(fit_linear, q=1.0, alpha=1.0)
     values = EffectValues(
         ate=float(estimate.ate),
         ci_low=float(estimate.ci_low),
         ci_high=float(estimate.ci_high),
         cate=np.asarray(estimate.cate, dtype=np.float64),
     )
-    return values, elapsed, rv.rv_q + rv_elapsed * 0.0
+    return values, elapsed
 
 
-def run_offline(
+def run_offline(  # noqa: PLR0912 - grouped benchmark accounting requires explicit branches
     datasets: tuple[BenchmarkDataset, ...],
     seeds: tuple[int, ...],
     algorithms: tuple[str, ...],
@@ -130,8 +189,15 @@ def run_offline(
     """Execute every selected algorithm/estimator on real synthetic data."""
     records: list[dict[str, Any]] = []
     coverage_counts: dict[tuple[str, str], list[bool]] = defaultdict(list)
+    group_coverage: dict[tuple[str, str], list[bool]] = defaultdict(list)
+    group_methods: dict[str, dict[str, set[str]]] = defaultdict(lambda: defaultdict(set))
     for dataset in datasets:
         for seed in seeds:
+            # RV is shared by all estimators on this dataset/seed; it comes from
+            # the same linear adjustment regression, which explains equal RV_q
+            # values for LinearDML and CausalForestDML.
+            rv = _adjustment_rv(dataset)
+            rv_rating = build_scorecard((), rv).rating
             for algorithm in algorithms:
                 result, elapsed = _run_discovery(dataset, algorithm, seed)
                 skeleton, directed, f1 = structure_metrics(result.adjacency, dataset.true_adjacency)
@@ -140,6 +206,7 @@ def run_offline(
                         "kind": "discovery",
                         "dataset": dataset.name,
                         "family": dataset.family,
+                        "group": dataset.group,
                         "algorithm": algorithm,
                         "seed": seed,
                         "skeleton_shd": skeleton,
@@ -151,14 +218,17 @@ def run_offline(
             for method in estimators:
                 if method == "dr_learner" and not dataset.discrete_treatment:
                     continue
-                values, elapsed, rv_q1 = _run_estimation(dataset, method, seed)  # type: ignore[arg-type]
+                values, elapsed = _run_estimation(dataset, method, seed)  # type: ignore[arg-type]
                 covered = values.ci_low <= dataset.true_ate <= values.ci_high
                 coverage_counts[(dataset.name, method)].append(covered)
+                group_coverage[(dataset.group, method)].append(covered)
+                group_methods[dataset.group][method].add(dataset.name)
                 records.append(
                     {
                         "kind": "estimation",
                         "dataset": dataset.name,
                         "family": dataset.family,
+                        "group": dataset.group,
                         "method": method,
                         "seed": seed,
                         "ate_abs_error": round(ate_abs_error(values.ate, dataset.true_ate), 6),
@@ -167,13 +237,20 @@ def run_offline(
                         "uplift_spearman": round(
                             uplift_spearman(values.cate, dataset.true_cate), 6
                         ),
-                        "rv_q1": round(float(rv_q1), 6),
+                        "rv_q": round(float(rv.rv_q), 6),
+                        "rv_q_alpha": round(float(rv.rv_q_alpha), 6),
+                        "rating_rv_only": rv_rating,
+                        "rv_alert_hit": rv_rating != "GREEN",
                         "runtime_sec": round(elapsed, 4),
                     }
                 )
+
     grouped: dict[str, dict[str, list[float]]] = defaultdict(lambda: defaultdict(list))
     for record in records:
-        key = f"{record['kind']}:{record.get('algorithm', record.get('method'))}"
+        if record["kind"] == "discovery":
+            key = f"discovery:{record['algorithm']}"
+        else:
+            key = f"estimation:{record['group']}:{record['method']}"
         for metric in (
             "skeleton_shd",
             "directed_shd",
@@ -181,7 +258,8 @@ def run_offline(
             "ate_abs_error",
             "pehe",
             "uplift_spearman",
-            "rv_q1",
+            "rv_q",
+            "rv_q_alpha",
             "runtime_sec",
         ):
             if metric in record:
@@ -190,6 +268,34 @@ def run_offline(
         key: {metric: _mean(values) for metric, values in metrics.items()}
         for key, metrics in grouped.items()
     }
+    summary_meta: dict[str, dict[str, Any]] = {}
+    for group, methods in group_methods.items():
+        for method, names in methods.items():
+            key = f"estimation:{group}:{method}"
+            flags = group_coverage[(group, method)]
+            matching = [
+                record
+                for record in records
+                if record["kind"] == "estimation"
+                and record["group"] == group
+                and record["method"] == method
+            ]
+            summary_meta[key] = {
+                "n_datasets": len(names),
+                "datasets": sorted(names),
+                "ci95_coverage": ci95_coverage(sum(flags), len(flags)),
+                "rv_alert_hit_rate": _mean([float(record["rv_alert_hit"]) for record in matching]),
+            }
+    for algorithm in algorithms:
+        summary_meta[f"discovery:{algorithm}"] = {
+            "n_datasets": len(
+                {
+                    record["dataset"]
+                    for record in records
+                    if record["kind"] == "discovery" and record["algorithm"] == algorithm
+                }
+            ),
+        }
     coverage: dict[str, float] = {
         f"{name}:{method}": ci95_coverage(sum(flags), len(flags))
         for (name, method), flags in coverage_counts.items()
@@ -197,10 +303,20 @@ def run_offline(
     return {
         "mode": "offline",
         "datasets": [dataset.name for dataset in datasets],
+        "groups": list(BENCHMARK_GROUPS),
         "seeds": list(seeds),
         "records": records,
         "summary": summary,
+        "summary_meta": summary_meta,
         "ci95_coverage": coverage,
+        "notes": [
+            "Estimation results are grouped; only same-group rows are comparable.",
+            "DRLearner ran solely on Unconfounded Binary because it requires a binary treatment.",
+            "RV_q comes from one shared linear adjustment fit per dataset/seed,",
+            "not from each downstream estimator.",
+            "Hidden-Confounded Stress Test reports bias, RV and RV-only alerts separately.",
+            "RV-only alerts do not replace identification; inspect stress-test coverage.",
+        ],
     }
 
 
@@ -316,7 +432,9 @@ def run_llm(  # noqa: PLR0912 - provider/model/resume branches are part of the C
     return stream
 
 
-def write_outputs(result: dict[str, Any], out_dir: Path) -> list[Path]:
+def write_outputs(  # noqa: PLR0912, PLR0915 - grouped Markdown and LaTeX serialization
+    result: dict[str, Any], out_dir: Path
+) -> list[Path]:
     """Write results.json, summary.md and booktabs LaTeX tables."""
     out_dir.mkdir(parents=True, exist_ok=True)
     # In a source checkout refresh paper/tables; in an installed wheel write next
@@ -335,32 +453,67 @@ def write_outputs(result: dict[str, Any], out_dir: Path) -> list[Path]:
         f"Mode: {result['mode']}; datasets: {', '.join(result['datasets'])}; "
         f"seeds: {', '.join(str(seed) for seed in result['seeds'])}",
         "",
-        "| Method | Skel SHD | Dir SHD | F1 | ATE err | 95% cov | PEHE | Spearman | RV_q | sec |",
-        "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        "## Why the estimation rows are grouped",
+        "",
+        "- DRLearner requires a binary treatment and therefore ran only on "
+        "`nonlinear_cate` (Unconfounded Binary). LinearDML and CausalForestDML ran on "
+        "all seven datasets, including the deliberate hidden-confounding stress test. "
+        "Their coverage and ATE error must not be averaged into the same row.",
+        "- `RV_q` is identical across estimators by construction: one linear "
+        "adjustment fit per dataset/seed supplies the sensitivity value, independent "
+        "of the downstream estimator.",
+        "- The hidden-confounding row reports bias, RV and an RV-only traffic-light "
+        "alert rate separately; it is excluded from unconfounded ATE averages.",
+        "- Offline `Hybrid (Temporal Prior)` uses only generic treatment-before-outcome "
+        "direction constraints, never the true DAG edges. LLM priors are a separate mode.",
+        "",
+    ]
+    for group in BENCHMARK_GROUPS:
+        lines += [
+            f"## {group}",
+            "",
+            "| Estimator | N_datasets | ATE err / Bias | 95% cov | PEHE | Spearman | "
+            "RV_q | RV_q,alpha | Alert hit | sec |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+        ]
+        for key, metrics in sorted(result["summary"].items()):
+            if not key.startswith(f"estimation:{group}:"):
+                continue
+            method = key.rsplit(":", 1)[1]
+            meta = result.get("summary_meta", {}).get(key, {})
+            lines.append(
+                "| {method} | {n} | {ate} | {cov} | {pehe} | {spear} | {rv} | {rva} | "
+                "{alert} | {sec} |".format(
+                    method=method,
+                    n=meta.get("n_datasets", 0),
+                    ate=_fmt(metrics.get("ate_abs_error", 0.0)),
+                    cov=_fmt(float(meta.get("ci95_coverage", 0.0)), 2),
+                    pehe=_fmt(metrics.get("pehe", 0.0)),
+                    spear=_fmt(metrics.get("uplift_spearman", 0.0)),
+                    rv=_fmt(metrics.get("rv_q", 0.0)),
+                    rva=_fmt(metrics.get("rv_q_alpha", 0.0)),
+                    alert=_fmt(float(meta.get("rv_alert_hit_rate", 0.0)), 2),
+                    sec=_fmt(metrics.get("runtime_sec", 0.0), 2),
+                )
+            )
+        lines.append("")
+    lines += [
+        "## Structure discovery",
+        "",
+        "| Algorithm | N_datasets | Skel SHD | Dir SHD | F1 | sec |",
+        "| --- | --- | --- | --- | --- | --- |",
     ]
     for key, metrics in sorted(result["summary"].items()):
-        coverage = ""
-        if key.startswith("estimation:"):
-            coverage_values = [
-                value
-                for name, value in result["ci95_coverage"].items()
-                if name.endswith(key.split(":", 1)[1])
-            ]
-            coverage = _fmt(_mean(coverage_values), 2)
+        if not key.startswith("discovery:"):
+            continue
+        algorithm = key.split(":", 1)[1]
+        meta = result.get("summary_meta", {}).get(key, {})
         lines.append(
-            "| {name} | {skel} | {directed} | {f1} | {ate} | {cov} | {pehe} | "
-            "{spear} | {rv} | {sec} |".format(
-                name=key,
-                skel=_fmt(metrics.get("skeleton_shd", 0.0), 2),
-                directed=_fmt(metrics.get("directed_shd", 0.0), 2),
-                f1=_fmt(metrics.get("structural_f1", 0.0)),
-                ate=_fmt(metrics.get("ate_abs_error", 0.0)),
-                cov=coverage or "—",
-                pehe=_fmt(metrics.get("pehe", 0.0)),
-                spear=_fmt(metrics.get("uplift_spearman", 0.0)),
-                rv=_fmt(metrics.get("rv_q1", 0.0)),
-                sec=_fmt(metrics.get("runtime_sec", 0.0), 2),
-            )
+            f"| {algorithm} | {meta.get('n_datasets', 0)} | "
+            f"{_fmt(metrics.get('skeleton_shd', 0.0), 2)} | "
+            f"{_fmt(metrics.get('directed_shd', 0.0), 2)} | "
+            f"{_fmt(metrics.get('structural_f1', 0.0))} | "
+            f"{_fmt(metrics.get('runtime_sec', 0.0), 2)} |"
         )
     lines += [
         "",
@@ -370,30 +523,25 @@ def write_outputs(result: dict[str, Any], out_dir: Path) -> list[Path]:
     summary_path = out_dir / "summary.md"
     summary_path.write_text("\n".join(lines), encoding="utf-8")
 
-    discovery_rows = [
-        (key.split(":", 1)[1], metrics)
-        for key, metrics in sorted(result["summary"].items())
-        if key.startswith("discovery:")
-    ]
-    estimation_rows = [
-        (key.split(":", 1)[1], metrics)
-        for key, metrics in sorted(result["summary"].items())
-        if key.startswith("estimation:")
-    ]
     discovery_tex = [
         "\\begin{table}[t]",
         "\\centering",
-        "\\caption{Structure recovery on the deterministic offline benchmark suite "
-        "(lower SHD is better).}",
+        "\\caption{Structure recovery on the deterministic offline suite. "
+        "Hybrid (Temporal Prior) uses generic direction constraints only.}",
         "\\label{tab:discovery}",
-        "\\begin{tabular}{lrrrr}",
+        "\\begin{tabular}{lrrrrr}",
         "\\toprule",
-        "Algorithm & Skel. SHD & Dir. SHD & F1 & sec \\\\",
+        "Algorithm & N$_{\\mathrm{datasets}}$ & Skel. SHD & Dir. SHD & F1 & sec \\\\",
         "\\midrule",
     ]
-    for name, metrics in discovery_rows:
+    for key, metrics in sorted(result["summary"].items()):
+        if not key.startswith("discovery:"):
+            continue
+        name = key.split(":", 1)[1]
+        meta = result.get("summary_meta", {}).get(key, {})
         discovery_tex.append(
-            f"{name} & {_fmt(metrics.get('skeleton_shd', 0.0), 2)} & "
+            f"{_label(name, ALGORITHM_LABELS)} & {meta.get('n_datasets', 0)} & "
+            f"{_fmt(metrics.get('skeleton_shd', 0.0), 2)} & "
             f"{_fmt(metrics.get('directed_shd', 0.0), 2)} & "
             f"{_fmt(metrics.get('structural_f1', 0.0))} & "
             f"{_fmt(metrics.get('runtime_sec', 0.0), 2)} \\\\"
@@ -403,25 +551,45 @@ def write_outputs(result: dict[str, Any], out_dir: Path) -> list[Path]:
     estimation_tex = [
         "\\begin{table}[t]",
         "\\centering",
-        "\\caption{Effect estimation on the same suite. Coverage counts 95\\% CIs across seeds.}",
+        "\\caption{Grouped effect estimation. Rows are never averaged across benchmark "
+        "groups; the stress-test row reports bias and RV-only alert rate separately.}",
         "\\label{tab:estimation}",
-        "\\begin{tabular}{lrrrrrr}",
+        "\\begin{tabular}{llrrrrrrrr}",
         "\\toprule",
-        "Estimator & ATE err & Cov95 & PEHE & Spearman & RV$_q$ & sec \\\\",
+        "Group & Estimator & N$_{\\mathrm{datasets}}$ & Bias / ATE err & Cov95 & PEHE & "
+        "Spearman & RV$_q$ & RV$_{q,\\alpha}$ & Alert (RV) \\\\",
         "\\midrule",
     ]
-    for name, metrics in estimation_rows:
-        coverage_values = [
-            value for key, value in result["ci95_coverage"].items() if key.endswith(f":{name}")
-        ]
-        estimation_tex.append(
-            f"{name} & {_fmt(metrics.get('ate_abs_error', 0.0))} & "
-            f"{_fmt(_mean(coverage_values), 2)} & {_fmt(metrics.get('pehe', 0.0))} & "
-            f"{_fmt(metrics.get('uplift_spearman', 0.0))} & "
-            f"{_fmt(metrics.get('rv_q1', 0.0))} & "
-            f"{_fmt(metrics.get('runtime_sec', 0.0), 2)} \\\\"
-        )
-    estimation_tex += ["\\bottomrule", "\\end{tabular}", "\\end{table}", ""]
+    for group in BENCHMARK_GROUPS:
+        group_rows_written = False
+        for key, metrics in sorted(result["summary"].items()):
+            if not key.startswith(f"estimation:{group}:"):
+                continue
+            group_rows_written = True
+            method = key.rsplit(":", 1)[1]
+            meta = result.get("summary_meta", {}).get(key, {})
+            estimation_tex.append(
+                f"{group} & {_label(method, METHOD_LABELS)} & {meta.get('n_datasets', 0)} & "
+                f"{_fmt(metrics.get('ate_abs_error', 0.0))} & "
+                f"{_fmt(float(meta.get('ci95_coverage', 0.0)), 2)} & "
+                f"{_fmt(metrics.get('pehe', 0.0))} & "
+                f"{_fmt(metrics.get('uplift_spearman', 0.0))} & "
+                f"{_fmt(metrics.get('rv_q', 0.0))} & "
+                f"{_fmt(metrics.get('rv_q_alpha', 0.0))} & "
+                f"{_fmt(float(meta.get('rv_alert_hit_rate', 0.0)), 2)} \\\\"
+            )
+        if group_rows_written:
+            estimation_tex.append("\\cmidrule{1-10}")
+    estimation_tex += [
+        "\\bottomrule",
+        "\\end{tabular}",
+        "\\end{table}",
+        "",
+        "\\paragraph{Sensitivity convention.} RV$_q$ is computed from one shared linear "
+        "adjustment regression per dataset and seed, so LinearDML and CausalForestDML "
+        "report the same value by construction, not by coincidence.",
+        "",
+    ]
 
     ablation_tex = [
         "\\begin{table}[t]",
@@ -436,7 +604,8 @@ def write_outputs(result: dict[str, Any], out_dir: Path) -> list[Path]:
     for name in ("notears", "notears_raw"):
         metrics = result["summary"].get(f"discovery:{name}", {})
         ablation_tex.append(
-            f"{name} & {_fmt(metrics.get('skeleton_shd', 0.0), 2)} & "
+            f"{_label(name, ALGORITHM_LABELS)} & "
+            f"{_fmt(metrics.get('skeleton_shd', 0.0), 2)} & "
             f"{_fmt(metrics.get('directed_shd', 0.0), 2)} & "
             f"{_fmt(metrics.get('runtime_sec', 0.0), 2)} \\\\"
         )
@@ -454,11 +623,15 @@ def write_outputs(result: dict[str, Any], out_dir: Path) -> list[Path]:
         "\\midrule",
     ]
     if llm_records:
-        for framework in ("statistical", "llm_only", "hybrid"):
+        for framework, label in (
+            ("statistical", "Statistical only"),
+            ("llm_only", "LLM only"),
+            ("hybrid", "Hybrid (LLM Prior)"),
+        ):
             values = np.asarray([record[framework] for record in llm_records], dtype=np.float64)
             means = values.mean(axis=0)
             llm_tex.append(
-                f"{framework} & {_fmt(float(means[0]), 2)} & {_fmt(float(means[1]), 2)} & "
+                f"{label} & {_fmt(float(means[0]), 2)} & {_fmt(float(means[1]), 2)} & "
                 f"{_fmt(float(means[2]))} \\\\"
             )
     else:

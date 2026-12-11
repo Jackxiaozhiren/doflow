@@ -186,10 +186,13 @@ offline}, which emits \texttt{results.json}, \texttt{summary.md} and booktabs La
 \subsection{Structure recovery}
 \label{sec:structure}
 
-Table~\ref{tab:discovery} compares statistical discovery, the standardisation ablation and the
-hybrid prior framework. Table~\ref{tab:ablation} isolates the NOTEARS standardisation decision.
-The hybrid row uses a small, explicitly labelled subset of structural relations as domain prior;
-it is not an oracle upper bound and is reported separately from purely statistical methods.
+Table~\ref{tab:discovery} compares statistical discovery, the standardisation ablation and
+\textbf{Hybrid (Temporal Prior)}. Table~\ref{tab:ablation} isolates the NOTEARS standardisation
+decision. The offline hybrid row is restricted to a generic direction constraint: the treatment
+precedes the outcome, and the outcome cannot cause its own intervention. It uses only column
+roles and never copies edges from the benchmark's ground-truth DAG, eliminating truth leakage.
+\textbf{Hybrid (LLM Prior)} is a distinct configuration produced only by \texttt{--mode llm} and
+is reported in Table~\ref{tab:llm}. Neither hybrid row is an oracle upper bound.
 
 \input{tables/discovery.tex}
 
@@ -198,9 +201,20 @@ it is not an oracle upper bound and is reported separately from purely statistic
 \subsection{Effect estimation and robustness}
 \label{sec:effects}
 
-Table~\ref{tab:estimation} reports absolute ATE error, 95\% interval coverage across seeds, PEHE
-(root mean squared CATE error), uplift Spearman correlation, $RV_q$ and runtime. DRLearner is
-evaluated only on discrete-treatment benchmarks; no score is filled in for a method that was not
+Table~\ref{tab:estimation} reports results in three disjoint groups with explicit
+$N_{\mathrm{datasets}}$: \emph{Unconfounded Binary}, \emph{Unconfounded Continuous}, and
+\emph{Hidden-Confounded Stress Test}. Rows are never averaged across groups. DRLearner requires a
+binary treatment and therefore ran only on the single unconfounded binary benchmark, whereas
+LinearDML and CausalForestDML ran on all seven datasets including the deliberate hidden-confounding
+stress test; their coverage and ATE error are not directly comparable and are no longer merged.
+The stress-test group is reported separately with bias, $RV_q$, $RV_{q,\alpha}$ and an RV-only
+traffic-light alert rate, without entering the unconfounded ATE-error averages. In this stress
+test the 95\% intervals failed to cover the truth on every seed while the RV-only gate remained
+green; this is an important limitation rather than a favourable result: a large robustness value
+does not by itself certify identification under latent confounding. We compute one
+linear-adjustment sensitivity fit per dataset and seed; consequently LinearDML and CausalForestDML
+share the same $RV_q$ by construction, because the robustness value is a property of the adjustment
+regression rather than of the downstream estimator. No score is filled in for a method that was not
 run. Table~\ref{tab:llm} is generated exclusively from completed real LLM runs. In offline mode it
 contains an explicit ``not executed'' row so that no reader can mistake an omitted experiment for
 a zero score.
