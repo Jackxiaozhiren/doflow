@@ -71,7 +71,10 @@ def test_sensitivity_grid_is_a_real_two_dimensional_contour() -> None:
     assert [point.r2_dz for point in grid] == list(values)
     assert all(0.0 <= point.r2_yz <= 1.0 for point in grid)
     assert grid[0].r2_yz > grid[-1].r2_yz
-    assert abs(grid[-1].adjusted_t) < abs(grid[0].adjusted_t)
+    # All points solve the same analytic critical-t contour; only ULP-level
+    # rounding differs across architectures, so strict equality is inappropriate.
+    for point in grid[1:]:
+        assert point.adjusted_t == pytest.approx(grid[0].adjusted_t, rel=1e-6, abs=1e-9)
 
 
 def test_scorecard_downgrades_when_latent_confounder_is_masked() -> None:
