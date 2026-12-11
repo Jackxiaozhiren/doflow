@@ -13,6 +13,7 @@ from doflow.inference.estimators import EffectEstimate, estimate_effect
 from doflow.refutation.gates import RefutationResult, run_refutations
 from doflow.refutation.scorecard import build_scorecard
 from doflow.refutation.sensitivity import (
+    LinearAdjustmentFit,
     fit_linear_adjustment,
     robustness_values,
     sensitivity_grid,
@@ -137,3 +138,11 @@ def test_dr_learner_rejects_continuous_treatment() -> None:
             covariates=("c1", "c2"),
             method="dr_learner",
         )
+
+
+def test_robustness_values_reject_non_finite_fit() -> None:
+    fit = LinearAdjustmentFit(
+        coef=1.0, se=float("nan"), dof=10, t_stat=float("nan"), partial_f2=0.1
+    )
+    with pytest.raises(ValueError, match="finite SE"):
+        robustness_values(fit)

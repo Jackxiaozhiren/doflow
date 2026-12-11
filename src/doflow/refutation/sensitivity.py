@@ -96,6 +96,8 @@ def robustness_values(
         raise ValueError("alpha must be in (0, 1]")
 
     f_q = q * abs(fit.t_stat) / np.sqrt(fit.dof)
+    if not np.isfinite(f_q) or fit.se <= 0.0:
+        raise ValueError("robustness values require a finite SE; check collinear covariates")
     if alpha == 1.0:
         f_star = 0.0
     else:

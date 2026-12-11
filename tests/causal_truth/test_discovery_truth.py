@@ -152,3 +152,12 @@ def test_notears_standardize_switch_is_explicit_and_recorded() -> None:
     assert standardized.metadata["standardize"] is True
     assert raw_units.metadata["standardize"] is False
     assert not np.array_equal(standardized.adjacency, raw_units.adjacency)
+
+
+def test_structural_f1_handles_disjoint_nonempty_graphs() -> None:
+    size = 3
+    predicted = np.zeros((size, size), dtype=np.float64)
+    truth = np.zeros((size, size), dtype=np.float64)
+    predicted[0, 1] = 1.0
+    truth[1, 2] = 1.0
+    assert structural_f1(predicted, truth) == 0.0

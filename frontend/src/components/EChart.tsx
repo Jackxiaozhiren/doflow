@@ -1,8 +1,30 @@
 import { useEffect, useRef } from 'react'
-import * as echarts from 'echarts'
+import type { EChartsOption } from 'echarts'
+import * as echarts from 'echarts/core'
+import { BarChart, HeatmapChart, LineChart } from 'echarts/charts'
+import {
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
+  VisualMapComponent,
+} from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+
+echarts.use([
+  BarChart,
+  HeatmapChart,
+  LineChart,
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  TooltipComponent,
+  VisualMapComponent,
+  CanvasRenderer,
+])
 
 interface EChartProps {
-  readonly option: echarts.EChartsOption
+  readonly option: EChartsOption
   readonly height?: number
   readonly testId?: string
 }

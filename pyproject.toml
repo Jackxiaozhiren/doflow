@@ -57,10 +57,19 @@ dev = [
 ]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/doflow"]
+packages = ["src/doflow", "benchmarks"]
+force-include = { "frontend/dist" = "doflow/web_dist" }
 
 [tool.hatch.build.targets.sdist]
-include = ["src/doflow", "README.md", "pyproject.toml"]
+force-include = { "frontend/dist" = "frontend/dist" }
+include = [
+    "src/doflow",
+    "benchmarks",
+    "frontend/dist",
+    "paper/tables",
+    "README.md",
+    "pyproject.toml",
+]
 
 [tool.uv]
 package = true

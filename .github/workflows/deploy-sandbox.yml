@@ -27,12 +27,10 @@ jobs:
       - name: Install
         run: npm ci
 
-      # Static mode: the bundle reads precomputed snapshots instead of calling the
+      # Static mode reads SHA-256-provenanced snapshots instead of calling the
       # local backend, so the sandbox stays serverless and never sleeps.
       - name: Build static sandbox
-        env:
-          VITE_DEMO_MODE: static
-        run: npm run build
+        run: npm run build:static
 
       - name: Deploy to Cloudflare Pages
         uses: cloudflare/wrangler-action@v3

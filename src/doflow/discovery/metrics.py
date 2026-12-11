@@ -56,6 +56,9 @@ def structural_f1(estimated: np.ndarray, truth: np.ndarray) -> float:
     actual = set(map(tuple, np.argwhere(right > 0)))
     if not predicted or not actual:
         return 0.0
-    precision = len(predicted & actual) / len(predicted)
-    recall = len(predicted & actual) / len(actual)
+    overlap = len(predicted & actual)
+    if overlap == 0:
+        return 0.0
+    precision = overlap / len(predicted)
+    recall = overlap / len(actual)
     return 2.0 * precision * recall / (precision + recall)

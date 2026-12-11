@@ -263,7 +263,9 @@ def create_app() -> FastAPI:  # noqa: PLR0915 - 路由注册属于声明式代�
             return {"format": "html", "content": render_html(bundle.brief)}
         raise HTTPException(400, "format must be 'md' or 'html'")
 
-    dist = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    packaged = Path(__file__).resolve().parents[1] / "web_dist"
+    repository = Path(__file__).resolve().parents[3] / "frontend" / "dist"
+    dist = packaged if packaged.is_dir() else repository
     if dist.is_dir():
 
         @app.get("/{full_path:path}", include_in_schema=False)

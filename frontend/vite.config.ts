@@ -23,5 +23,16 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     sourcemap: false,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (id.includes('/node_modules/echarts/') || id.includes('/node_modules/zrender/')) {
+            return 'echarts'
+          }
+          if (id.includes('/node_modules/@xyflow/')) return 'reactflow'
+          return undefined
+        },
+      },
+    },
   },
 })

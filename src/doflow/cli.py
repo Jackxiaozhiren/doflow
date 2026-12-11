@@ -9,12 +9,21 @@ from typing import Annotated
 import pandas as pd
 import typer
 import uvicorn
+from benchmarks.datasets import build_benchmark_datasets
+from benchmarks.run_paper_bench import (
+    ALGORITHMS,
+    ESTIMATORS,
+    run_llm,
+    run_offline,
+    write_outputs,
+)
 from rich.console import Console
 from rich.table import Table
 
 from doflow import __version__
 from doflow.dgp.scenarios import SCENARIO_KEYS, build_scenario
 from doflow.inference.estimators import EstimatorMethod, Nuisance, TreatmentFeaturizer
+from doflow.llm.client import LLMError
 from doflow.refutation.scorecard import render_html, render_markdown
 from doflow.server.pipeline import run_analysis
 
@@ -90,7 +99,7 @@ def analyze(  # noqa: PLR0917 - Typer 的选项即命令界面，参数数量由
         method=method,
         nuisance=nuisance,
         treatment_featurizer=treatment_featurizer,
-        doses=tuple(float(item) for item in _split(doses)),
+        doses=tuple(float(item) for item in _split(doses)) or (0.0, 1.0),
         baseline_dose=baseline_dose,
     )
     result = bundle.result
@@ -123,16 +132,44 @@ def analyze(  # noqa: PLR0917 - Typer 的选项即命令界面，参数数量由
 
 
 @app.command()
-def bench(
-    algorithms: Annotated[str, typer.Option(help="逗号分隔的算法列表")] = "pc,ges,lingam,notears",
-    export: Annotated[str, typer.Option(help="结果导出目录")] = "benchmarks/results",
+def bench(  # noqa: PLR0917 - 命令选项数量由 CLI 契约决定
+    mode: Annotated[str, typer.Option("--mode", help="offline 或 llm")] = "offline",
+    quick: Annotated[bool, typer.Option(help="小样本快速冒烟")] = False,
+    seeds: Annotated[int, typer.Option(help="随机种子数量")] = 3,
+    n: Annotated[int, typer.Option(help="每个数据集样本量")] = 1500,
+    out: Annotated[Path, typer.Option(help="结果输出目录")] = Path("benchmarks/results"),
+    models: Annotated[str, typer.Option(help="LLM 模式：逗号分隔 provider:model")] = "",
+    resume: Annotated[bool, typer.Option(help="LLM JSONL 断点续传")] = False,
+    limit: Annotated[int | None, typer.Option(help="本次最多新增 LLM 记录数")] = None,
 ) -> None:
-    """跨算法 / 跨 LLM 基准入口（Phase 5 接入真实评测）。"""
-    console.print(
-        f"[yellow]bench[/yellow] 入口已保留（algorithms={algorithms}, export={export}）；"
-        "真实基准评测将在 Phase 5 接入，当前不输出占位数值。"
-    )
-    raise typer.Exit(code=2)
+    """运行离线学术基准或可续传的多 LLM 先验对比。"""
+    if mode not in {"offline", "llm"}:
+        raise typer.BadParameter("mode must be 'offline' or 'llm'")
+    seed_values = tuple(range(20261211, 20261211 + (2 if quick else seeds)))
+    datasets = build_benchmark_datasets(n=n, quick=quick)
+    if mode == "offline":
+        result = run_offline(datasets, seed_values, ALGORITHMS, ESTIMATORS)
+        paths = write_outputs(result, out)
+        console.print(
+            f"[green]offline benchmark[/green]: {len(datasets)} datasets × "
+            f"{len(seed_values)} seeds → {len(paths)} files"
+        )
+        for path in paths:
+            console.print(f"  {path}")
+        return
+    try:
+        stream = run_llm(
+            datasets,
+            seed_values,
+            tuple(item.strip() for item in models.split(",") if item.strip()),
+            out,
+            resume=resume,
+            limit=limit,
+        )
+    except LLMError as exc:
+        console.print(f"[red]LLM benchmark failed:[/red] {exc}")
+        raise typer.Exit(code=2) from exc
+    console.print(f"LLM JSONL stream: {stream}")
 
 
 @app.command("scenarios")

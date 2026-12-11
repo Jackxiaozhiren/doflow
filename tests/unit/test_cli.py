@@ -36,7 +36,8 @@ def test_analyze_rejects_missing_csv_without_starting_server() -> None:
     assert "文件不存在" in result.output
 
 
-def test_bench_remains_an_explicit_phase5_entry() -> None:
-    result = runner.invoke(app, ["bench"])
-    assert result.exit_code == 2
-    assert "Phase 5" in result.stdout
+def test_bench_exposes_offline_and_llm_modes() -> None:
+    result = runner.invoke(app, ["bench", "--help"])
+    assert result.exit_code == 0
+    assert "--mode" in result.output
+    assert "--resume" in result.output
