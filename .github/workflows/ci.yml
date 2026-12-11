@@ -12,6 +12,7 @@ concurrency:
 jobs:
   engine:
     name: Python engine + causal truth gates
+    needs: web
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -42,8 +43,35 @@ jobs:
       - name: Offline paper benchmark smoke
         run: uv run doflow bench --mode offline --quick --out benchmarks/results-ci
 
+      - name: Download frontend dist for wheel
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+
       - name: Build wheel and sdist
+        env:
+          DOFLOW_REQUIRE_WEB_DIST: "1"
         run: uv build
+
+      - name: Verify wheel contains SPA, benchmarks and paper tables
+        run: |
+          uv run python - <<'PY'
+          from pathlib import Path
+          import zipfile
+
+          wheel = next(Path("dist").glob("*.whl"))
+          required = {
+              "doflow/web_dist/index.html",
+              "benchmarks/run_paper_bench.py",
+              "paper/tables/estimation.tex",
+          }
+          with zipfile.ZipFile(wheel) as archive:
+              names = set(archive.namelist())
+          missing = required - names
+          assert not missing, f"missing from {wheel.name}: {sorted(missing)}"
+          print(f"wheel content OK: {wheel.name}")
+          PY
 
       - name: Naming and placeholder guard
         run: |
@@ -86,6 +114,13 @@ jobs:
 
       - name: Build (local backend mode)
         run: npm run build
+
+      - name: Upload frontend dist for wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist
+          if-no-files-found: error
 
       - name: Build static sandbox
         run: npm run build:static
