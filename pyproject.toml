@@ -58,7 +58,7 @@ dev = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/doflow", "benchmarks"]
-force-include = { "frontend/dist" = "doflow/web_dist" }
+force-include = { "frontend/dist" = "doflow/web_dist", "paper/tables" = "paper/tables" }
 
 [tool.hatch.build.targets.sdist]
 force-include = { "frontend/dist" = "frontend/dist" }
